@@ -98,7 +98,7 @@ export const ko: Record<string, string> = {
   Components: "구성품",
   "Expanded tree": "확장 트리",
   "Total requirement": "총 소요량",
-  "Add line": "행 추가",
+  "Add component": "구성품 추가",
   "Paste from Excel": "Excel에서 붙여넣기",
   "Qty / 1 unit": "수량 / 1개",
   UoM: "단위",
@@ -106,7 +106,7 @@ export const ko: Record<string, string> = {
   "Allowed scrap (%)": "허용 손실률(%)",
   Notes: "메모",
   "No components yet.": "구성품이 없습니다.",
-  "Delete line": "행 삭제",
+  "Delete component": "구성품 삭제",
   "Quantity per 1 unit of {v}": "{v} 1개당 수량",
   "Each quantity is expressed in the component's own unit of measure. Allowed scrap is the threshold that keeps the reconciliation report from raising false alarms; leave 0 to use the general tolerance.":
     "각 수량은 해당 구성품의 단위로 입력합니다. 허용 손실률은 대사 보고서의 오탐을 방지하기 위한 기준입니다. 0으로 두면 일반 허용오차를 사용합니다.",
@@ -464,7 +464,7 @@ export const ko: Record<string, string> = {
   "Item type does not fit the voucher type": "품목 유형이 전표 유형과 일치하지 않습니다",
   "Quantity must be greater than 0": "수량은 0보다 커야 합니다",
   "Quantity has more decimal places than allowed": "수량의 소수 자릿수가 허용치를 초과했습니다",
-  "Every line needs a valid quantity for its unit.": "각 행에는 해당 단위에 맞는 수량을 입력해야 합니다.",
+  "Every component needs a valid quantity for its unit.": "각 구성품에는 해당 단위에 맞는 수량을 입력해야 합니다.",
   "This item already has data, so its code, type and unit cannot be changed.":
     "이 품목에는 이미 데이터가 있어 코드, 유형 및 단위를 변경할 수 없습니다.",
   "The item still has stock and cannot be deactivated.": "품목의 재고가 남아 있어 사용 중지할 수 없습니다.",

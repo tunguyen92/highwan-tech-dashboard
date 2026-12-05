@@ -7,7 +7,7 @@ import { type IItem, ITEM_TYPE, Item } from "@/server/models/item";
 
 export type Need = { norm: Decimal; allowed: Decimal };
 export type ExplodeOptions = {
-  /** Tolerance % applied to material lines whose scrapPercent is 0 (e.g. 2) */
+  /** Tolerance % applied to material components whose scrapPercent is 0 (e.g. 2) */
   defaultTolerancePercent?: number;
   /** Include stocked non-material components in addition to fully exploded raw materials */
   includeIntermediate?: boolean;
@@ -62,9 +62,9 @@ export async function explodeBom(
 
     const bom = await getBom(itemId);
     if (!bom) throw new Error(`BOM_NOT_FOUND:${itemId}`);
-    await loadItems(bom.lines.map((l: any) => String(l.itemId)));
+    await loadItems(bom.components.map((l: any) => String(l.itemId)));
 
-    for (const line of bom.lines) {
+    for (const line of bom.components) {
       const id = String(line.itemId);
       const item = itemCache.get(id);
       if (!item) throw new Error(`ITEM_NOT_FOUND:${line.itemCode}`);
@@ -109,7 +109,7 @@ export async function calculateBomRequirements(productId: string, quantity: stri
   const items = await Item.find({ _id: { $in: [...needs.keys()] } }).lean();
   const byId = new Map(items.map((i) => [String(i._id), i]));
 
-  const lines = [...needs.entries()].map(([id, n]) => {
+  const components = [...needs.entries()].map(([id, n]) => {
     const it = byId.get(id)!;
     return {
       itemId: id,
@@ -122,9 +122,9 @@ export async function calculateBomRequirements(productId: string, quantity: stri
       normQuantity: n.norm.toString(),
     };
   });
-  lines.sort((a, b) => a.itemCode.localeCompare(b.itemCode));
+  components.sort((a, b) => a.itemCode.localeCompare(b.itemCode));
 
-  return { lines };
+  return { components };
 }
 
 export type BomTreeNode = {
@@ -141,7 +141,7 @@ export type BomTreeNode = {
   children: BomTreeNode[];
 };
 
-/** Multi-level tree of one BOM (any status). Non-material lines are expanded with their ACTIVE BOM. */
+/** Multi-level tree of one BOM (any status). Non-material components are expanded with their ACTIVE BOM. */
 export async function getBomTree(bomId: string) {
   const root = await Bom.findById(bomId).lean();
   if (!root) throw new Error("BOM_NOT_FOUND");
@@ -153,11 +153,11 @@ export async function getBomTree(bomId: string) {
       for (const d of await Item.find({ _id: { $in: missing } }).lean()) itemCache.set(String(d._id), d as IItem);
     }
   };
-  const expand = async (lines: any[], path: string[]): Promise<BomTreeNode[]> => {
+  const expand = async (components: any[], path: string[]): Promise<BomTreeNode[]> => {
     if (path.length > MAX_DEPTH) throw new Error("BOM_TOO_DEEP");
-    await loadItems(lines.map((l) => String(l.itemId)));
+    await loadItems(components.map((l) => String(l.itemId)));
     const nodes: BomTreeNode[] = [];
-    for (const l of lines) {
+    for (const l of components) {
       const id = String(l.itemId);
       const it = itemCache.get(id);
       const node: BomTreeNode = {
@@ -175,7 +175,7 @@ export async function getBomTree(bomId: string) {
       if (it && it.type !== ITEM_TYPE.MATERIAL) {
         if (path.includes(id)) throw new Error("BOM_CIRCULAR_REFERENCE");
         const child = await Bom.findOne({ outputItemId: id, status: BOM_STATUS.ACTIVE }).lean();
-        if (child) node.children = await expand(child.lines, [...path, id]);
+        if (child) node.children = await expand(child.components, [...path, id]);
         else node.missingBom = true;
       }
       nodes.push(node);
@@ -188,6 +188,6 @@ export async function getBomTree(bomId: string) {
     outputItemCode: root.outputItemCode,
     version: root.version,
     status: root.status,
-    tree: await expand(root.lines, [String(root.outputItemId)]),
+    tree: await expand(root.components, [String(root.outputItemId)]),
   };
 }

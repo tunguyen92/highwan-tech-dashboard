@@ -13,7 +13,7 @@ import { ItemPicker } from "../../../_components/wms/item-picker";
 import { tableClass } from "../../../_components/wms/page-card";
 import { QtyInput } from "../../../_components/wms/qty-input";
 
-export type BomEditorLine = {
+export type BomEditorComponent = {
   key: number;
   itemId: string | null;
   itemCode: string;
@@ -25,8 +25,8 @@ export type BomEditorLine = {
   note: string;
 };
 
-type BomEditorLinesProps = {
-  lines: BomEditorLine[];
+type BomEditorComponentsProps = {
+  components: BomEditorComponent[];
   rowKeys: string[];
   items: ItemDTO[];
   outputItemId: string;
@@ -34,12 +34,12 @@ type BomEditorLinesProps = {
   editable: boolean;
   onAddLine: () => void;
   onOpenPaste: () => void;
-  onPatchLine: (key: number, patch: Partial<BomEditorLine>) => void;
+  onPatchLine: (key: number, patch: Partial<BomEditorComponent>) => void;
   onRemoveLine: (index: number) => void;
 };
 
-export function BomEditorLines({
-  lines,
+export function BomEditorComponents({
+  components,
   rowKeys,
   items,
   outputItemId,
@@ -49,7 +49,7 @@ export function BomEditorLines({
   onOpenPaste,
   onPatchLine,
   onRemoveLine,
-}: BomEditorLinesProps) {
+}: BomEditorComponentsProps) {
   const t = useT();
   const itemById = new Map(items.map((item) => [item._id, item]));
   const itemByCode = new Map(items.map((item) => [item.code, item]));
@@ -59,7 +59,7 @@ export function BomEditorLines({
       {editable ? (
         <div className="flex flex-wrap gap-2 px-4">
           <Button variant="outline" size="sm" onClick={onAddLine}>
-            <Plus /> {t("Add line")}
+            <Plus /> {t("Add component")}
           </Button>
           <Button variant="outline" size="sm" onClick={onOpenPaste}>
             <ClipboardPaste /> {t("Paste from Excel")}
@@ -79,14 +79,14 @@ export function BomEditorLines({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {lines.length === 0 ? (
+          {components.length === 0 ? (
             <TableRow>
               <TableCell colSpan={editable ? 6 : 5} className="text-muted-foreground h-24 text-center">
                 {t("No components yet.")}
               </TableCell>
             </TableRow>
           ) : null}
-          {lines.map((line, index) => {
+          {components.map((line, index) => {
             const item = (line.itemId ? itemById.get(line.itemId) : undefined) ?? itemByCode.get(line.itemCode);
             let placeholder: string | undefined;
             if (item) {
@@ -108,9 +108,9 @@ export function BomEditorLines({
                       allowedTypes={["MATERIAL", "SEMI", "PRODUCT"]}
                       excludeIds={[
                         outputItemId,
-                        ...lines
+                        ...components
                           .filter(
-                            (other): other is BomEditorLine & { itemId: string } =>
+                            (other): other is BomEditorComponent & { itemId: string } =>
                               other.key !== line.key && Boolean(other.itemId),
                           )
                           .map((other) => other.itemId),
@@ -169,7 +169,7 @@ export function BomEditorLines({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={t("Delete line")}
+                      aria-label={t("Delete component")}
                       onClick={() => onRemoveLine(index)}
                     >
                       <Trash2 />

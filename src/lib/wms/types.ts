@@ -48,7 +48,7 @@ export type StockCardDTO = {
   rows: StockCardRow[];
 };
 
-export type BomLineDTO = {
+export type BomComponentDTO = {
   itemId: string;
   itemCode: string;
   itemName: string;
@@ -80,7 +80,7 @@ export type BomDTO = {
   version: number;
   status: BomStatus;
   effectiveFrom?: string;
-  lines: BomLineDTO[];
+  components: BomComponentDTO[];
   note?: string;
   updatedAt: string;
 };
@@ -106,7 +106,7 @@ export type BomTreeDTO = {
 };
 
 export type BomRequirementsDTO = {
-  lines: {
+  components: {
     itemId: string;
     itemCode: string;
     itemName: string;

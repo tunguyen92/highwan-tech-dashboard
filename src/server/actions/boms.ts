@@ -7,7 +7,7 @@ import { run } from "@/server/lib/action";
 import { cloneBomAsDraft, createBomDraft, deleteBomDraft, getWhereUsed, updateBomDraft } from "@/server/lib/bom-draft";
 import { calculateBomRequirements, getBomTree } from "@/server/lib/bom-explode";
 import { activateBom, listBomsPage } from "@/server/lib/bom-service";
-import { bomFilterSchema, bomLinesSchema, bomPageFilterSchema, objectId, qty } from "@/server/lib/schemas";
+import { bomComponentsSchema, bomFilterSchema, bomPageFilterSchema, objectId, qty } from "@/server/lib/schemas";
 import { Bom } from "@/server/models/bom";
 import { Item } from "@/server/models/item";
 
@@ -25,8 +25,8 @@ export async function listBomsAction(input: unknown = {}) {
       { $match: match },
       { $sort: { outputItemId: 1, version: -1 } },
       { $limit: 500 },
-      { $addFields: { lineCount: { $size: "$lines" } } },
-      { $project: { lines: 0 } },
+      { $addFields: { lineCount: { $size: "$components" } } },
+      { $project: { components: 0 } },
     ]);
   });
 }
@@ -35,20 +35,23 @@ export async function getBomAction(bomId: unknown) {
   return run("bom:read", async () => {
     const bom = await Bom.findById(objectId.parse(bomId)).lean();
     if (!bom) return null;
-    const items = await Item.find({ _id: { $in: bom.lines.map((line) => line.itemId) } }, "spec").lean();
+    const items = await Item.find({ _id: { $in: bom.components.map((component) => component.itemId) } }, "spec").lean();
     const specById = new Map(items.map((item) => [String(item._id), item.spec]));
     return {
       ...bom,
-      lines: bom.lines.map((line) => ({ ...line, itemSpec: specById.get(String(line.itemId)) })),
+      components: bom.components.map((component) => ({
+        ...component,
+        itemSpec: specById.get(String(component.itemId)),
+      })),
     };
   });
 }
 
-export async function createBomDraftAction(outputItemId: unknown, lines: unknown, note?: unknown) {
+export async function createBomDraftAction(outputItemId: unknown, components: unknown, note?: unknown) {
   return run("bom:write", async (user) => {
     const bom = await createBomDraft(
       objectId.parse(outputItemId),
-      bomLinesSchema.parse(lines),
+      bomComponentsSchema.parse(components),
       z.string().max(500).optional().parse(note),
       user.id,
     );
@@ -56,11 +59,11 @@ export async function createBomDraftAction(outputItemId: unknown, lines: unknown
   });
 }
 
-export async function updateBomDraftAction(bomId: unknown, lines: unknown, note?: unknown) {
+export async function updateBomDraftAction(bomId: unknown, components: unknown, note?: unknown) {
   return run("bom:write", async () => {
     await updateBomDraft(
       objectId.parse(bomId),
-      bomLinesSchema.parse(lines),
+      bomComponentsSchema.parse(components),
       z.string().max(500).optional().parse(note),
     );
     return true;

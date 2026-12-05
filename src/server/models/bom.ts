@@ -5,7 +5,7 @@ import { BOM_STATUS, type BomStatus } from "@/lib/wms/constants";
 export type { BomStatus };
 export { BOM_STATUS };
 
-export interface IBomLine {
+export interface IBomComponent {
   itemId: Types.ObjectId; // MATERIAL, SEMI, or PRODUCT
   itemCode: string; // snapshot
   itemName: string; // snapshot
@@ -22,7 +22,7 @@ export interface IBom {
   version: number; // starts from 1, incremments per outputItem
   status: BomStatus;
   effectiveFrom: Date; // Date the BOM takes effect
-  lines: IBomLine[];
+  components: IBomComponent[];
   note?: string;
   createdBy: Types.ObjectId;
   activatedBy?: Types.ObjectId;
@@ -31,7 +31,7 @@ export interface IBom {
   updatedAt: Date;
 }
 
-const BomLineSchema = new Schema<IBomLine>(
+const BomComponentSchema = new Schema<IBomComponent>(
   {
     itemId: { type: Schema.Types.ObjectId, ref: "Item", required: true },
     itemCode: { type: String, required: true },
@@ -51,7 +51,7 @@ const BomSchema = new Schema<IBom>(
     version: { type: Number, required: true, min: 1 },
     status: { type: String, enum: Object.values(BOM_STATUS), default: BOM_STATUS.DRAFT },
     effectiveFrom: Date,
-    lines: { type: [BomLineSchema], default: [] },
+    components: { type: [BomComponentSchema], default: [] },
     note: { type: String, trim: true },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
     activatedBy: { type: Schema.Types.ObjectId, ref: "User" },
@@ -62,11 +62,11 @@ const BomSchema = new Schema<IBom>(
 
 // Basic validation (no DB access needed)
 BomSchema.pre("validate", function () {
-  const ids = this.lines.map((l) => String(l.itemId));
+  const ids = this.components.map((l) => String(l.itemId));
   if (new Set(ids).size !== ids.length) throw new Error("BOM_DUPLICATE_LINE");
   if (ids.includes(String(this.outputItemId))) throw new Error("BOM_SELF_REFERENCE");
-  if (this.status !== BOM_STATUS.DRAFT && this.lines.length === 0) throw new Error("BOM_EMPTY");
-  for (const l of this.lines) {
+  if (this.status !== BOM_STATUS.DRAFT && this.components.length === 0) throw new Error("BOM_EMPTY");
+  for (const l of this.components) {
     if (parseFloat(l.quantity.toString()) <= 0) throw new Error("BOM_QTY_MUST_BE_POSITIVE");
   }
 });
@@ -86,6 +86,6 @@ BomSchema.index(
 );
 
 // Where-used lookup: which BOMs contain this item
-BomSchema.index({ "lines.itemId": 1, status: 1 });
+BomSchema.index({ "components.itemId": 1, status: 1 });
 
 export const Bom: Model<IBom> = models.Bom || model<IBom>("Bom", BomSchema);

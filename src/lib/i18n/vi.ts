@@ -99,7 +99,7 @@ export const vi: Record<string, string> = {
   Components: "Thành phần",
   "Expanded tree": "Cây khai triển",
   "Total requirement": "Tổng nhu cầu",
-  "Add line": "Thêm dòng",
+  "Add component": "Thêm thành phần",
   "Paste from Excel": "Dán từ Excel",
   "Qty / 1 unit": "SL / 1 đơn vị",
   UoM: "ĐVT",
@@ -108,7 +108,7 @@ export const vi: Record<string, string> = {
   "Allowed scrap (%)": "Hao hụt cho phép (%)",
   Notes: "Ghi chú",
   "No components yet.": "Chưa có thành phần nào.",
-  "Delete line": "Xóa dòng",
+  "Delete component": "Xóa thành phần",
   "Quantity per 1 unit of {v}": "Số lượng tính cho 1 đơn vị của {v}",
   "Each quantity is expressed in the component's own unit of measure. Allowed scrap is the threshold that keeps the reconciliation report from raising false alarms; leave 0 to use the general tolerance.":
     "Số lượng được tính theo đơn vị riêng của từng thành phần. Hao hụt cho phép là ngưỡng để báo cáo đối chiếu không cảnh báo nhầm; để 0 thì dùng ngưỡng chung.",
@@ -466,7 +466,7 @@ export const vi: Record<string, string> = {
   "Item type does not fit the voucher type": "Loại mã hàng không phù hợp với loại phiếu",
   "Quantity must be greater than 0": "Số lượng phải lớn hơn 0",
   "Quantity has more decimal places than allowed": "Số lượng vượt quá số chữ số thập phân cho phép",
-  "Every line needs a valid quantity for its unit.": "Mỗi dòng cần có số lượng hợp lệ theo đơn vị tính.",
+  "Every component needs a valid quantity for its unit.": "Mỗi thành phần cần có số lượng hợp lệ theo đơn vị tính.",
   "This item already has data, so its code, type and unit cannot be changed.":
     "Mã hàng đã phát sinh dữ liệu, không được đổi mã, loại hoặc đơn vị.",
   "The item still has stock and cannot be deactivated.": "Mã hàng còn tồn kho, không thể ngừng sử dụng.",

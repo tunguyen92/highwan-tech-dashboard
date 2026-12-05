@@ -37,12 +37,12 @@ export async function listBomsPage(f: BomPageFilter) {
       { $unwind: { path: "$outputItem", preserveNullAndEmptyArrays: true } },
       {
         $addFields: {
-          lineCount: { $size: "$lines" },
+          lineCount: { $size: "$components" },
           outputItemName: { $ifNull: ["$outputItem.name", ""] },
           outputItemSpec: { $ifNull: ["$outputItem.spec", ""] },
         },
       },
-      { $project: { lines: 0, outputItem: 0 } },
+      { $project: { components: 0, outputItem: 0 } },
     ]),
     Bom.countDocuments(match),
   ]);
@@ -56,12 +56,12 @@ export async function listBomsPage(f: BomPageFilter) {
  */
 export async function assertNoCycle(
   outputItemId: Types.ObjectId | string,
-  lineItemIds: (Types.ObjectId | string)[],
+  componentItemIds: (Types.ObjectId | string)[],
   session?: ClientSession,
 ) {
   const target = String(outputItemId);
   const visited = new Set<string>();
-  const stack = lineItemIds.map(String);
+  const stack = componentItemIds.map(String);
 
   while (stack.length) {
     const id = stack.pop()!;
@@ -69,10 +69,10 @@ export async function assertNoCycle(
     if (visited.has(id)) continue;
     visited.add(id);
 
-    const child = (await Bom.findOne({ outputItemId: id, status: BOM_STATUS.ACTIVE }, { "lines.itemId": 1 })
+    const child = (await Bom.findOne({ outputItemId: id, status: BOM_STATUS.ACTIVE }, { "components.itemId": 1 })
       .session(session ?? null)
-      .lean()) as { lines: { itemId: Types.ObjectId }[] } | null;
-    if (child) stack.push(...child.lines.map((l) => String(l.itemId)));
+      .lean()) as { components: { itemId: Types.ObjectId }[] } | null;
+    if (child) stack.push(...child.components.map((l) => String(l.itemId)));
   }
 }
 
@@ -81,8 +81,8 @@ async function assertItemTypes(bom: InstanceType<typeof Bom>, session: ClientSes
   const out = await Item.findById(bom.outputItemId).session(session);
   if (!out || out.type === ITEM_TYPE.MATERIAL) throw new Error("BOM_OUTPUT_MUST_BE_PRODUCT_OR_SEMI");
 
-  const items = await Item.find({ _id: { $in: bom.lines.map((l) => l.itemId) } }).session(session);
-  if (items.length !== bom.lines.length) throw new Error("BOM_LINE_ITEM_NOT_FOUND");
+  const items = await Item.find({ _id: { $in: bom.components.map((l) => l.itemId) } }).session(session);
+  if (items.length !== bom.components.length) throw new Error("BOM_LINE_ITEM_NOT_FOUND");
   for (const it of items) {
     if (!it.isActive) throw new Error(`BOM_ITEM_INACTIVE:${it.code}`);
   }
@@ -100,7 +100,7 @@ export async function activateBom(bomId: string, userId: string) {
       await assertItemTypes(bom, session);
       await assertNoCycle(
         bom.outputItemId,
-        bom.lines.map((l) => l.itemId),
+        bom.components.map((l) => l.itemId),
         session,
       );
 

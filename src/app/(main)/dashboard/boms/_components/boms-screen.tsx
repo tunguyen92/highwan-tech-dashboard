@@ -127,7 +127,7 @@ export function BomsScreen() {
               <TableHead>{t("Spec")}</TableHead>
               <TableHead>{t("Version")}</TableHead>
               <TableHead>{t("Status")}</TableHead>
-              <TableHead className="text-right">{t("Lines")}</TableHead>
+              <TableHead className="text-right">{t("Components")}</TableHead>
               <TableHead>{t("Effective from")}</TableHead>
               <TableHead>{t("Updated")}</TableHead>
             </TableRow>

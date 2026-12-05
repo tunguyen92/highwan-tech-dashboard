@@ -35,12 +35,12 @@ import { type PastedRow, PasteLinesDialog } from "../../../_components/wms/paste
 import { BomStatusBadge } from "../../../_components/wms/status-badges";
 import { useItems } from "../../../_components/wms/use-items";
 import { useCan } from "../../../_components/wms/user-context";
-import { type BomEditorLine, BomEditorLines } from "./bom-editor-lines";
+import { type BomEditorComponent, BomEditorComponents } from "./bom-editor-components";
 import { BomExplodePanel } from "./bom-explode-panel";
 import { BomTree } from "./bom-tree";
 
 const bomEditorSchema = z.object({
-  lines: z.array(
+  components: z.array(
     z.object({
       key: z.number(),
       itemId: z.string().nullable(),
@@ -70,7 +70,7 @@ export function BomEditor({ bomId }: { bomId: string }) {
   const [confirm, setConfirm] = useState<"activate" | "delete" | "clone" | null>(null);
   const form = useForm<BomEditorFormValues>({
     resolver: zodResolver(bomEditorSchema),
-    defaultValues: { lines: [] },
+    defaultValues: { components: [] },
   });
   const {
     append,
@@ -79,10 +79,10 @@ export function BomEditor({ bomId }: { bomId: string }) {
     replace,
   } = useFieldArray({
     control: form.control,
-    name: "lines",
+    name: "components",
     keyName: "fieldKey",
   });
-  const lines = useWatch({ control: form.control, name: "lines" }) ?? [];
+  const components = useWatch({ control: form.control, name: "components" }) ?? [];
   const { isDirty: dirty, isSubmitting: busy } = form.formState;
   const { reset } = form;
 
@@ -90,7 +90,7 @@ export function BomEditor({ bomId }: { bomId: string }) {
   useEffect(() => {
     if (!bom) return;
     reset({
-      lines: bom.lines.map((line) => ({
+      components: bom.components.map((line) => ({
         key: nextKey.current++,
         itemId: line.itemId,
         itemCode: line.itemCode,
@@ -111,22 +111,23 @@ export function BomEditor({ bomId }: { bomId: string }) {
   const itemById = new Map(items.map((item) => [item._id, item]));
   const outputItem = itemById.get(bom.outputItemId);
 
-  function patchLine(key: number, patch: Partial<BomEditorLine>) {
-    const index = form.getValues("lines").findIndex((line) => line.key === key);
+  function patchLine(key: number, patch: Partial<BomEditorComponent>) {
+    const index = form.getValues("components").findIndex((line) => line.key === key);
     if (index < 0) return;
     const options = { shouldDirty: true };
-    if (patch.itemId !== undefined) form.setValue(`lines.${index}.itemId`, patch.itemId, options);
-    if (patch.itemCode !== undefined) form.setValue(`lines.${index}.itemCode`, patch.itemCode, options);
-    if (patch.itemName !== undefined) form.setValue(`lines.${index}.itemName`, patch.itemName, options);
-    if (patch.itemSpec !== undefined) form.setValue(`lines.${index}.itemSpec`, patch.itemSpec, options);
-    if (patch.unit !== undefined) form.setValue(`lines.${index}.unit`, patch.unit, options);
-    if (patch.quantity !== undefined) form.setValue(`lines.${index}.quantity`, patch.quantity, options);
-    if (patch.scrapPercent !== undefined) form.setValue(`lines.${index}.scrapPercent`, patch.scrapPercent, options);
-    if (patch.note !== undefined) form.setValue(`lines.${index}.note`, patch.note, options);
+    if (patch.itemId !== undefined) form.setValue(`components.${index}.itemId`, patch.itemId, options);
+    if (patch.itemCode !== undefined) form.setValue(`components.${index}.itemCode`, patch.itemCode, options);
+    if (patch.itemName !== undefined) form.setValue(`components.${index}.itemName`, patch.itemName, options);
+    if (patch.itemSpec !== undefined) form.setValue(`components.${index}.itemSpec`, patch.itemSpec, options);
+    if (patch.unit !== undefined) form.setValue(`components.${index}.unit`, patch.unit, options);
+    if (patch.quantity !== undefined) form.setValue(`components.${index}.quantity`, patch.quantity, options);
+    if (patch.scrapPercent !== undefined)
+      form.setValue(`components.${index}.scrapPercent`, patch.scrapPercent, options);
+    if (patch.note !== undefined) form.setValue(`components.${index}.note`, patch.note, options);
   }
 
   function addPasted(rows: PastedRow[]) {
-    let next = form.getValues("lines");
+    let next = form.getValues("components");
     for (const { item, quantity } of rows) {
       if (next.some((line) => line.itemId === item._id)) {
         next = next.map((line) =>
@@ -157,10 +158,12 @@ export function BomEditor({ bomId }: { bomId: string }) {
   /** Validates and saves the draft. Returns true on success. */
   async function save(): Promise<boolean> {
     let saved = false;
-    await form.handleSubmit(async ({ lines: values }) => {
-      const filled = values.filter((line): line is BomEditorLine & { itemId: string } => Boolean(line.itemId));
+    await form.handleSubmit(async ({ components: values }) => {
+      const filled = values.filter((component): component is BomEditorComponent & { itemId: string } =>
+        Boolean(component.itemId),
+      );
       if (filled.some((line) => !(Number(line.quantity) > 0) || !isQuantityValidForUnit(line.quantity, line.unit))) {
-        toast.error(t("Every line needs a valid quantity for its unit."));
+        toast.error(t("Every component needs a valid quantity for its unit."));
         return;
       }
 
@@ -249,7 +252,7 @@ export function BomEditor({ bomId }: { bomId: string }) {
               </>
             ) : null}
             {bom.status === "DRAFT" && canActivate ? (
-              <Button size="sm" onClick={() => setConfirm("activate")} disabled={busy || lines.length === 0}>
+              <Button size="sm" onClick={() => setConfirm("activate")} disabled={busy || components.length === 0}>
                 <Rocket /> {t("Activate")}
               </Button>
             ) : null}
@@ -261,18 +264,18 @@ export function BomEditor({ bomId }: { bomId: string }) {
           </>
         }
       >
-        <Tabs defaultValue="lines" className="gap-4">
+        <Tabs defaultValue="components" className="gap-4">
           <div className="px-4">
             <TabsList className="gap-2">
-              <TabsTrigger value="lines">{t("Components")}</TabsTrigger>
+              <TabsTrigger value="components">{t("Components")}</TabsTrigger>
               <TabsTrigger value="tree">{t("Expanded tree")}</TabsTrigger>
               <TabsTrigger value="explode">{t("Total requirement")}</TabsTrigger>
             </TabsList>
           </div>
 
-          <TabsContent value="lines" className="flex flex-col gap-3">
-            <BomEditorLines
-              lines={lines}
+          <TabsContent value="components" className="flex flex-col gap-3">
+            <BomEditorComponents
+              components={components}
               rowKeys={fields.map((field) => field.fieldKey)}
               items={items}
               outputItemId={bom.outputItemId}

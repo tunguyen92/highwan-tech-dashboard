@@ -81,7 +81,7 @@ export const itemPageFilterSchema = itemFilterSchema.extend({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export const bomLinesSchema = z
+export const bomComponentsSchema = z
   .array(
     z.object({
       itemId: objectId,

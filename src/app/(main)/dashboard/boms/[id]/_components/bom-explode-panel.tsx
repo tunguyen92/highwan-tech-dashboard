@@ -63,7 +63,14 @@ export function BomExplodePanel({
               downloadCsv(
                 `nhu-cau-${outputItemCode}.csv`,
                 [t("Code"), t("Name"), t("Spec"), t("UoM"), t("Requirement per BOM"), t("Rounded up")],
-                result.lines.map((l) => [l.itemCode, l.itemName, l.itemSpec ?? "", l.unit, l.normQuantity, l.quantity]),
+                result.components.map((l) => [
+                  l.itemCode,
+                  l.itemName,
+                  l.itemSpec ?? "",
+                  l.unit,
+                  l.normQuantity,
+                  l.quantity,
+                ]),
               )
             }
           >
@@ -90,7 +97,7 @@ export function BomExplodePanel({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {result.lines.map((line) => (
+            {result.components.map((line) => (
               <TableRow key={line.itemId}>
                 <TableCell className="font-medium">{line.itemCode}</TableCell>
                 <TableCell>{line.itemName}</TableCell>
