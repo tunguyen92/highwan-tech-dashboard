@@ -34,7 +34,7 @@ import { useCan } from "../../_components/wms/user-context";
 
 const blankToUndefined = (value: string) => (value.trim() === "" ? undefined : value.trim());
 const ITEM_UNITS = ["BOTTLE", "BOX", "EA", "KG", "M", "PRODUCT", "ROLL", "SET", "TIN"];
-const PRODUCTION_LINES = ["BIDET", "AL", "LW ASSY", "LW-BT", "BLOWER"];
+const PRODUCTION_LINES = ["BIDET", "AL", "LW ASSY", "LW/BT", "BLOWER", "FUSE ASSY"];
 const includeCurrentOption = (options: string[], current?: string) =>
   current && !options.includes(current) ? [current, ...options] : options;
 const itemTypeValues = Object.keys(ITEM_TYPE_LABEL) as [ItemType, ...ItemType[]];

@@ -1,47 +1,78 @@
 import Decimal from "decimal.js";
 
-import { ITEM_TYPE, VOUCHER_STATUS } from "@/lib/wms/constants";
+import {
+  ITEM_TYPE,
+  SALE_PRODUCTION_LINE_NAMES,
+  type SaleProductionLine,
+  saleProductionLineFromVoucherNo,
+  VOUCHER_STATUS,
+  VOUCHER_TYPE,
+} from "@/lib/wms/constants";
 import type { SaleAmountReport } from "@/lib/wms/types";
 import { Item } from "@/server/models/item";
 import { Voucher } from "@/server/models/voucher";
 
 const ReportDecimal = Decimal.clone({ precision: 150 });
 
-export async function getSaleAmount(from: Date, to: Date, productionLine?: string): Promise<SaleAmountReport> {
-  const items = await Item.find({ type: ITEM_TYPE.PRODUCT }, "code name spec productionLine price").lean();
-  const productionLines = [
-    ...new Set(items.flatMap((item) => (item.productionLine ? [item.productionLine] : []))),
-  ].sort((a, b) => a.localeCompare(b));
-  const selectedItems = items.filter((item) => !productionLine || item.productionLine === productionLine);
-  const byId = new Map(selectedItems.map((item) => [String(item._id), item]));
+function emptyReport(productionLine: SaleProductionLine): SaleAmountReport {
+  return {
+    productionLine,
+    productionLines: [...SALE_PRODUCTION_LINE_NAMES],
+    deliveries: [],
+    rows: [],
+  };
+}
 
-  if (selectedItems.length === 0) return { productionLines, deliveries: [], rows: [] };
+function finalizeReport(report: SaleAmountReport) {
+  report.rows.sort((a, b) => a.code.localeCompare(b.code) || a.name.localeCompare(b.name));
+  for (const row of report.rows) {
+    if (row.price !== null) row.amount = new ReportDecimal(row.totalQuantity).times(row.price).toFixed();
+  }
+  return report;
+}
 
+export async function getSaleAmounts(from: Date, to: Date) {
+  const reports = Object.fromEntries(SALE_PRODUCTION_LINE_NAMES.map((line) => [line, emptyReport(line)])) as Record<
+    SaleProductionLine,
+    SaleAmountReport
+  >;
+  const rowMaps = Object.fromEntries(
+    SALE_PRODUCTION_LINE_NAMES.map((line) => [line, new Map<string, SaleAmountReport["rows"][number]>()]),
+  ) as Record<SaleProductionLine, Map<string, SaleAmountReport["rows"][number]>>;
+
+  const items = await Item.find({ type: ITEM_TYPE.PRODUCT }, "code name spec price").lean();
+  const itemById = new Map(items.map((item) => [String(item._id), item]));
   const vouchers = await Voucher.find({
+    type: VOUCHER_TYPE.EXPORT_PRODUCT,
     direction: "OUT",
     status: VOUCHER_STATUS.CONFIRMED,
     voucherDate: { $gte: from, $lt: to },
-    "lines.itemId": { $in: selectedItems.map((item) => item._id) },
   })
     .sort({ voucherDate: 1, voucherNo: 1, _id: 1 })
     .lean();
 
-  const deliveries: SaleAmountReport["deliveries"] = [];
-  const rows = new Map<string, SaleAmountReport["rows"][number]>();
-
   for (const voucher of vouchers) {
+    const displayNumber = voucher.documentNumber || voucher.voucherNo || String(voucher._id);
+    const productionLine = saleProductionLineFromVoucherNo(voucher.documentNumber ?? "");
+    if (!productionLine) continue;
+
+    const productLines = voucher.lines.flatMap((line) => {
+      const itemId = String(line.itemId);
+      const item = itemById.get(itemId);
+      return item ? [{ itemId, item, quantity: line.quantity }] : [];
+    });
+    if (productLines.length === 0) continue;
+
     const voucherId = String(voucher._id);
-    deliveries.push({
+    const report = reports[productionLine];
+    report.deliveries.push({
       id: voucherId,
-      number: voucher.documentNumber || voucher.voucherNo || voucherId,
+      number: displayNumber,
       date: voucher.voucherDate.toISOString(),
     });
 
-    for (const line of voucher.lines) {
-      const itemId = String(line.itemId);
-      const item = byId.get(itemId);
-      if (!item) continue;
-
+    for (const { itemId, item, quantity: voucherQuantity } of productLines) {
+      const rows = rowMaps[productionLine];
       let row = rows.get(itemId);
       if (!row) {
         row = {
@@ -57,16 +88,20 @@ export async function getSaleAmount(from: Date, to: Date, productionLine?: strin
         rows.set(itemId, row);
       }
 
-      const quantity = new ReportDecimal(line.quantity.toString());
+      const quantity = new ReportDecimal(voucherQuantity.toString());
       row.quantities[voucherId] = new ReportDecimal(row.quantities[voucherId] ?? "0").plus(quantity).toString();
       row.totalQuantity = new ReportDecimal(row.totalQuantity).plus(quantity).toString();
     }
   }
 
-  const resultRows = [...rows.values()].sort((a, b) => a.code.localeCompare(b.code) || a.name.localeCompare(b.name));
-  for (const row of resultRows) {
-    if (row.price !== null) row.amount = new ReportDecimal(row.totalQuantity).times(row.price).toFixed();
+  for (const productionLine of SALE_PRODUCTION_LINE_NAMES) {
+    reports[productionLine].rows = [...rowMaps[productionLine].values()];
+    finalizeReport(reports[productionLine]);
   }
 
-  return { productionLines, deliveries, rows: resultRows };
+  return reports;
+}
+
+export async function getSaleAmount(from: Date, to: Date, productionLine: SaleProductionLine) {
+  return (await getSaleAmounts(from, to))[productionLine];
 }

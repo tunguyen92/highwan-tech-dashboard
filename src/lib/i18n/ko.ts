@@ -1,7 +1,8 @@
 export const ko: Record<string, string> = {
   "Sale Amount": "출고 금액",
-  "Finished products on confirmed issue vouchers, grouped by delivery.":
-    "확정된 출고 전표의 완제품을 납품별로 표시합니다.",
+  "Pick a date": "날짜 선택",
+  "Confirmed sale vouchers grouped by production line and delivery date.":
+    "확정된 판매 출고 전표를 생산 라인과 납품일별로 표시합니다.",
   "All production lines": "모든 생산 라인",
   Delivery: "납품",
   "Part name": "제품명",
@@ -10,8 +11,9 @@ export const ko: Record<string, string> = {
   "No finished products were issued in this period.": "이 기간에 출고된 완제품이 없습니다.",
   "Could not load the report.": "보고서를 불러올 수 없습니다.",
   "Try again": "다시 시도",
-  "Only confirmed issue vouchers are included. Prices and production lines use the current item catalog; missing prices are shown as a dash.":
-    "확정된 출고 전표만 포함됩니다. 가격과 생산 라인은 현재 품목 카탈로그를 기준으로 하며, 가격이 없는 품목은 대시로 표시됩니다.",
+  "Only confirmed sale vouchers with a recognized production-line prefix in the voucher number are included. Prices and item details use the current catalog; missing prices are shown as a dash.":
+    "전표 번호 앞부분의 생산 라인 코드가 유효한 확정 판매 출고 전표만 포함됩니다. 가격과 품목 정보는 현재 카탈로그를 사용하며, 가격이 없는 품목은 대시로 표시됩니다.",
+  Period: "기간",
   "Signed in.": "로그인되었습니다.",
   Username: "사용자 이름",
   Password: "비밀번호",
@@ -325,6 +327,7 @@ export const ko: Record<string, string> = {
   Items: "품목",
   Norm: "기준",
   "No lines yet.": "행이 없습니다.",
+  "Add line": "행 추가",
   "Cancel voucher": "전표 취소",
   "Save draft": "초안 저장",
   Confirm: "확정",
@@ -396,7 +399,7 @@ export const ko: Record<string, string> = {
   "Receive raw materials": "원자재 입고",
   "Other receipt": "기타 입고",
   "Receive from production": "생산 입고",
-  "Ship to partner": "거래처 출하",
+  "Sale issue": "판매 출고",
   "Deliver for outsourcing": "외주 납품",
   "Other issue": "기타 출고",
   Draft: "초안",

@@ -2,38 +2,67 @@
 
 import { useState } from "react";
 
+import { Download } from "lucide-react";
+import { toast } from "sonner";
+
 import { CalendarDatePicker } from "@/components/calendar-date-picker";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n/provider";
-import { unwrap } from "@/lib/wms/action-client";
+import { unwrap, unwrapAs } from "@/lib/wms/action-client";
+import { SALE_PRODUCTION_LINES, type SaleProductionLine } from "@/lib/wms/constants";
 import { firstDayOfMonthYmd, formatDate, formatPrice, formatQty, todayYmd } from "@/lib/wms/format";
+import type { SaleAmountReport as SaleAmountReportData } from "@/lib/wms/types";
 import { useLoad } from "@/lib/wms/use-load";
-import { saleAmountAction } from "@/server/actions/reports";
+import { saleAmountAction, saleAmountExportAction } from "@/server/actions/reports";
 
 import { PageCard, tableClass } from "../../../_components/wms/page-card";
 import { EmptyRow, LoadingRows } from "../../../_components/wms/table-states";
+import { downloadSaleAmountExcel } from "./sale-amount-excel";
 
 export function SaleAmountReport() {
   const t = useT();
   const [from, setFrom] = useState(firstDayOfMonthYmd());
   const [to, setTo] = useState(todayYmd());
-  const [productionLine, setProductionLine] = useState("");
+  const [productionLine, setProductionLine] = useState<SaleProductionLine>("BIDET");
+  const [exporting, setExporting] = useState(false);
 
   const { data, loading, reload } = useLoad(
-    () => unwrap(saleAmountAction({ from, to, productionLine: productionLine || undefined })),
+    () => unwrap(saleAmountAction({ from, to, productionLine })),
     [from, to, productionLine],
   );
   const deliveries = data?.deliveries ?? [];
   const columns = 6 + deliveries.length;
   const headerRowSpan = deliveries.length > 0 ? 3 : 1;
 
+  async function exportExcel() {
+    setExporting(true);
+    try {
+      const reports = await unwrapAs<Record<SaleProductionLine, SaleAmountReportData>>(
+        saleAmountExportAction({ from, to }),
+      );
+      if (reports) await downloadSaleAmountExcel(reports, from, to, t);
+    } catch (error) {
+      console.error("[sale amount xlsx export]", error);
+      toast.error(t("Unable to create the Excel file."));
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <PageCard
       title={t("Sale Amount")}
-      description={t("Finished products on confirmed issue vouchers, grouped by delivery.")}
+      description={t("Confirmed sale vouchers grouped by production line and delivery date.")}
+      actions={
+        <Button type="button" variant="outline" disabled={exporting} onClick={() => void exportExcel()}>
+          {exporting ? <Spinner data-icon="inline-start" /> : <Download data-icon="inline-start" />}
+          {t("Download Excel")}
+        </Button>
+      }
     >
       <div className="flex flex-wrap items-end gap-3 px-4">
         <Field className="w-40">
@@ -46,19 +75,15 @@ export function SaleAmountReport() {
         </Field>
         <Field className="w-52">
           <FieldLabel htmlFor="sale-production-line">{t("Production line")}</FieldLabel>
-          <Select
-            value={productionLine ? `line:${productionLine}` : "all"}
-            onValueChange={(value) => setProductionLine(value === "all" ? "" : value.slice(5))}
-          >
+          <Select value={productionLine} onValueChange={(value) => setProductionLine(value as SaleProductionLine)}>
             <SelectTrigger id="sale-production-line" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value="all">{t("All production lines")}</SelectItem>
-                {data?.productionLines.map((line) => (
-                  <SelectItem key={line} value={`line:${line}`}>
-                    {line}
+                {SALE_PRODUCTION_LINES.map((line) => (
+                  <SelectItem key={line.name} value={line.name}>
+                    {line.name} ({line.prefixes.join("/")})
                   </SelectItem>
                 ))}
               </SelectGroup>
@@ -146,7 +171,7 @@ export function SaleAmountReport() {
       </Table>
       <p className="text-muted-foreground px-4 text-xs">
         {t(
-          "Only confirmed issue vouchers are included. Prices and production lines use the current item catalog; missing prices are shown as a dash.",
+          "Only confirmed sale vouchers with a recognized production-line prefix in the voucher number are included. Prices and item details use the current catalog; missing prices are shown as a dash.",
         )}
       </p>
     </PageCard>

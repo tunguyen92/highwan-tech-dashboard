@@ -1,7 +1,8 @@
 export const vi: Record<string, string> = {
   "Sale Amount": "Doanh số xuất hàng",
-  "Finished products on confirmed issue vouchers, grouped by delivery.":
-    "Thành phẩm trên các phiếu xuất đã xác nhận, theo từng lần giao hàng.",
+  "Pick a date": "Chọn ngày",
+  "Confirmed sale vouchers grouped by production line and delivery date.":
+    "Phiếu xuất bán hàng đã xác nhận, nhóm theo chuyền sản xuất và ngày giao hàng.",
   "All production lines": "Tất cả chuyền sản xuất",
   Delivery: "Giao hàng",
   "Part name": "Tên thành phẩm",
@@ -10,8 +11,9 @@ export const vi: Record<string, string> = {
   "No finished products were issued in this period.": "Không có thành phẩm xuất trong khoảng thời gian này.",
   "Could not load the report.": "Không thể tải báo cáo.",
   "Try again": "Thử lại",
-  "Only confirmed issue vouchers are included. Prices and production lines use the current item catalog; missing prices are shown as a dash.":
-    "Chỉ tính phiếu xuất đã xác nhận. Giá và chuyền sản xuất lấy theo danh mục hiện tại; mặt hàng chưa có giá hiển thị dấu gạch ngang.",
+  "Only confirmed sale vouchers with a recognized production-line prefix in the voucher number are included. Prices and item details use the current catalog; missing prices are shown as a dash.":
+    "Chỉ tính phiếu xuất bán hàng đã xác nhận có mã chuyền hợp lệ ở đầu số phiếu. Giá và thông tin hàng lấy theo danh mục hiện tại; mặt hàng chưa có giá hiển thị dấu gạch ngang.",
+  Period: "Khoảng thời gian",
   "Signed in.": "Đăng nhập thành công.",
   Username: "Tên đăng nhập",
   Password: "Mật khẩu",
@@ -327,6 +329,7 @@ export const vi: Record<string, string> = {
   Items: "Mã hàng",
   Norm: "Định mức",
   "No lines yet.": "Chưa có dòng nào.",
+  "Add line": "Thêm dòng",
   "Cancel voucher": "Hủy phiếu",
   "Save draft": "Lưu nháp",
   Confirm: "Xác nhận",
@@ -398,7 +401,7 @@ export const vi: Record<string, string> = {
   "Receive raw materials": "Nhập nguyên liệu",
   "Receive from production": "Nhập từ sản xuất",
   "Other receipt": "Nhập khác",
-  "Ship to partner": "Xuất giao đối tác",
+  "Sale issue": "Xuất bán hàng",
   "Deliver for outsourcing": "Giao hàng gia công",
   "Other issue": "Xuất khác",
   Draft: "Nháp",

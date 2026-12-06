@@ -182,7 +182,7 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
     note: line.note,
   }));
   const total = sumQuantities(lines, itemById);
-  const listUrl = `/dashboard/vouchers/${direction === "IN" ? "import" : "export"}`;
+  const listUrl = "/dashboard/vouchers/export";
 
   function patchLine(key: number, patch: Partial<VoucherDocumentLine>) {
     const index = form.getValues("lines").findIndex((line) => line.key === key);

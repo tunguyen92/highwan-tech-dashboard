@@ -8,6 +8,7 @@ import { CalendarIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useT } from "@/lib/i18n/provider";
 
 interface CalendarDatePickerProps {
   id: string;
@@ -30,6 +31,7 @@ export function CalendarDatePicker({
   disabled = false,
   clearable = false,
 }: CalendarDatePickerProps) {
+  const t = useT();
   const [open, setOpen] = React.useState(false);
   const date = parseDateValue(value, type);
   const minDate = min ? parseDateValue(min, type) : undefined;
@@ -46,7 +48,7 @@ export function CalendarDatePicker({
           data-empty={!date}
           className="data-[empty=true]:text-muted-foreground w-full justify-between text-left font-normal"
         >
-          {date ? format(date, "dd/MM/yyyy") : <span>Pick a date</span>}
+          {date ? format(date, "dd/MM/yyyy") : <span>{t("Pick a date")}</span>}
           <CalendarIcon className="text-muted-foreground" />
         </Button>
       </PopoverTrigger>

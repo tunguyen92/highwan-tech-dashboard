@@ -10,11 +10,12 @@ import {
   getStockSummary,
   vnDayStart,
 } from "@/server/lib/reports";
-import { getSaleAmount } from "@/server/lib/sale-amount";
+import { getSaleAmount, getSaleAmounts } from "@/server/lib/sale-amount";
 import {
   currentStockPageSchema,
   currentStockSchema,
   reconciliationSchema,
+  saleAmountExportSchema,
   saleAmountSchema,
   stockCardSchema,
   stockSummarySchema,
@@ -49,6 +50,14 @@ export async function saleAmountAction(input: unknown) {
     const d = saleAmountSchema.parse(input);
     const r = range(d.from, d.to);
     return getSaleAmount(r.from, r.to, d.productionLine);
+  });
+}
+
+export async function saleAmountExportAction(input: unknown) {
+  return run("sale-amount:read", async () => {
+    const d = saleAmountExportSchema.parse(input);
+    const r = range(d.from, d.to);
+    return getSaleAmounts(r.from, r.to);
   });
 }
 

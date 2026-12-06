@@ -11,6 +11,26 @@ export const ITEM_TYPE_LABEL: Record<ItemType, string> = {
   PRODUCT: "Finished product",
 };
 
+export const SALE_PRODUCTION_LINE_NAMES = ["BIDET", "LW/BT", "LW ASSY", "FUSE ASSY", "AL"] as const;
+export type SaleProductionLine = (typeof SALE_PRODUCTION_LINE_NAMES)[number];
+
+export const SALE_PRODUCTION_LINES = [
+  { name: "BIDET", sheetName: "BIDET", prefixes: ["BD"] },
+  { name: "LW/BT", sheetName: "LW-BT", prefixes: ["LB"] },
+  { name: "LW ASSY", sheetName: "LW ASSY", prefixes: ["CW"] },
+  { name: "FUSE ASSY", sheetName: "FUSE ASSY", prefixes: ["AF"] },
+  { name: "AL", sheetName: "AL", prefixes: ["A"] },
+] as const;
+
+const SALE_LINE_PREFIXES = SALE_PRODUCTION_LINES.flatMap((line) =>
+  line.prefixes.map((prefix) => ({ name: line.name, prefix })),
+).sort((a, b) => b.prefix.length - a.prefix.length);
+
+export function saleProductionLineFromVoucherNo(voucherNo: string): SaleProductionLine | null {
+  const normalized = voucherNo.trim().toUpperCase();
+  return SALE_LINE_PREFIXES.find(({ prefix }) => normalized.startsWith(prefix))?.name ?? null;
+}
+
 export const QTY_MAX_DECIMAL_PLACES = 10;
 
 export const maxQuantityDecimalPlacesForUnit = (unit: string) =>
@@ -58,7 +78,7 @@ export const VOUCHER_TYPE_LABEL: Record<VoucherType, string> = {
   IMPORT_MATERIAL: "Receive raw materials",
   PRODUCTION_RECEIPT: "Receive from production",
   IMPORT_OTHER: "Other receipt",
-  EXPORT_PRODUCT: "Ship to partner",
+  EXPORT_PRODUCT: "Sale issue",
   EXPORT_PROCESSING: "Deliver for outsourcing",
   EXPORT_OTHER: "Other issue",
 } as const;

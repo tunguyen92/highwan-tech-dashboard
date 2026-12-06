@@ -1,4 +1,12 @@
-import type { BomStatus, ItemType, Role, VoucherRemarkUnit, VoucherStatus, VoucherType } from "./constants";
+import type {
+  BomStatus,
+  ItemType,
+  Role,
+  SaleProductionLine,
+  VoucherRemarkUnit,
+  VoucherStatus,
+  VoucherType,
+} from "./constants";
 
 export type ItemDTO = {
   _id: string;
@@ -175,7 +183,8 @@ export type SummaryRow = {
 };
 
 export type SaleAmountReport = {
-  productionLines: string[];
+  productionLine: SaleProductionLine;
+  productionLines: SaleProductionLine[];
   deliveries: { id: string; number: string; date: string }[];
   rows: {
     itemId: string;
