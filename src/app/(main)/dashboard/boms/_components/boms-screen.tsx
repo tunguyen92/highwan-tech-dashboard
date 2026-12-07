@@ -4,10 +4,9 @@ import { useEffect, useState } from "react";
 
 import Link from "next/link";
 
-import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n/provider";
@@ -15,13 +14,13 @@ import { unwrapAs } from "@/lib/wms/action-client";
 import { BOM_STATUS_LABEL, type BomStatus } from "@/lib/wms/constants";
 import { formatDate } from "@/lib/wms/format";
 import type { BomListRow } from "@/lib/wms/types";
-import { useDebounced, useLoad } from "@/lib/wms/use-load";
+import { useLoad } from "@/lib/wms/use-load";
 import { listBomsPageAction } from "@/server/actions/boms";
 
 import { PageCard, tableClass } from "../../_components/wms/page-card";
+import { SearchBox } from "../../_components/wms/search-box";
 import { BomStatusBadge } from "../../_components/wms/status-badges";
 import { EmptyRow, LoadingRows } from "../../_components/wms/table-states";
-import { useItems } from "../../_components/wms/use-items";
 import { useCan } from "../../_components/wms/user-context";
 import { CreateBomDialog } from "./create-bom-dialog";
 
@@ -36,20 +35,18 @@ export function BomsScreen() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [creating, setCreating] = useState(false);
-  const { items } = useItems();
-  const debouncedQ = useDebounced(q);
 
   const { data, loading } = useLoad(
     () =>
       unwrapAs<BomListResult>(
         listBomsPageAction({
-          q: debouncedQ || undefined,
+          q: q || undefined,
           status: status === "ALL" ? undefined : status,
           page,
           pageSize,
         }),
       ),
-    [debouncedQ, status, page, pageSize],
+    [q, status, page, pageSize],
   );
 
   const rows = data?.rows ?? [];
@@ -72,20 +69,15 @@ export function BomsScreen() {
         )}
         actions={
           <>
-            <InputGroup className="h-7 w-full md:w-56">
-              <InputGroupAddon align="inline-start">
-                <Search className="size-3.5" />
-              </InputGroupAddon>
-              <InputGroupInput
-                className="h-7"
-                placeholder={t("Search by code...")}
-                value={q}
-                onChange={(e) => {
-                  setQ(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </InputGroup>
+            <SearchBox
+              className="md:w-72"
+              placeholder={t("Search by code...")}
+              value={q}
+              onSearch={(value) => {
+                setQ(value);
+                setPage(1);
+              }}
+            />
             {canWrite ? (
               <Button size="sm" onClick={() => setCreating(true)}>
                 <Plus /> {t("Create BOM")}
@@ -139,7 +131,11 @@ export function BomsScreen() {
               rows.map((bom) => (
                 <TableRow key={bom._id}>
                   <TableCell className="font-medium">
-                    <Link href={`/dashboard/boms/${bom._id}`} className="text-primary underline underline-offset-4">
+                    <Link
+                      href={`/dashboard/boms/${bom._id}`}
+                      prefetch={false}
+                      className="text-primary underline underline-offset-4"
+                    >
                       {bom.outputItemCode}
                     </Link>
                   </TableCell>
@@ -224,7 +220,7 @@ export function BomsScreen() {
         </footer>
       </PageCard>
 
-      <CreateBomDialog open={creating} onOpenChange={setCreating} items={items} />
+      {creating ? <CreateBomDialog open onOpenChange={setCreating} /> : null}
     </>
   );
 }

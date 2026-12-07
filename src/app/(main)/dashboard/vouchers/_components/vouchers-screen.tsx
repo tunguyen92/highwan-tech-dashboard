@@ -4,11 +4,10 @@ import { useState } from "react";
 
 import { useRouter } from "next/navigation";
 
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { CalendarDatePicker } from "@/components/calendar-date-picker";
 import { Button } from "@/components/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n/provider";
@@ -22,11 +21,12 @@ import {
 } from "@/lib/wms/constants";
 import { formatDate } from "@/lib/wms/format";
 import type { VoucherListRow } from "@/lib/wms/types";
-import { useDebounced, useLoad } from "@/lib/wms/use-load";
+import { useLoad } from "@/lib/wms/use-load";
 import { listVouchersAction } from "@/server/actions/vouchers";
 
 import { PageCard, tableClass } from "../../_components/wms/page-card";
 import { PaginationBar } from "../../_components/wms/pagination-bar";
+import { SearchBox } from "../../_components/wms/search-box";
 import { VoucherStatusBadge } from "../../_components/wms/status-badges";
 import { EmptyRow, LoadingRows } from "../../_components/wms/table-states";
 import { useCan } from "../../_components/wms/user-context";
@@ -55,7 +55,6 @@ export function VouchersScreen({ direction }: { direction: "IN" | "OUT" }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [sheet, setSheet] = useState<{ id: string | null } | null>(null);
-  const debouncedSearch = useDebounced(search);
 
   const { data, loading, reload } = useLoad(
     () =>
@@ -65,12 +64,12 @@ export function VouchersScreen({ direction }: { direction: "IN" | "OUT" }) {
           type: type === "ALL" ? undefined : type,
           status: status === "ALL" ? undefined : status,
           period: period || undefined,
-          search: debouncedSearch || undefined,
+          search: search || undefined,
           page,
           pageSize: PAGE_SIZE,
         }),
       ),
-    [direction, type, status, period, debouncedSearch, page],
+    [direction, type, status, period, search, page],
   );
 
   const rows = data?.rows ?? [];
@@ -90,20 +89,15 @@ export function VouchersScreen({ direction }: { direction: "IN" | "OUT" }) {
         }
         actions={
           <>
-            <InputGroup className="h-7 w-full md:w-56">
-              <InputGroupAddon align="inline-start">
-                <Search className="size-3.5" />
-              </InputGroupAddon>
-              <InputGroupInput
-                className="h-7"
-                placeholder={t("Search by voucher number...")}
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setPage(1);
-                }}
-              />
-            </InputGroup>
+            <SearchBox
+              className="md:w-72"
+              placeholder={t("Search by voucher number...")}
+              value={search}
+              onSearch={(value) => {
+                setSearch(value);
+                setPage(1);
+              }}
+            />
             {canWrite ? (
               <Button
                 size="sm"

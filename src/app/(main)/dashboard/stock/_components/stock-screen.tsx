@@ -2,12 +2,11 @@
 
 import { useEffect, useState } from "react";
 
-import { AlertTriangle, ChevronLeft, ChevronRight, Download, History, Search } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Download, History } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -17,10 +16,11 @@ import { unwrapAs } from "@/lib/wms/action-client";
 import { downloadCsv } from "@/lib/wms/csv";
 import { formatQty } from "@/lib/wms/format";
 import type { StockRow } from "@/lib/wms/types";
-import { useDebounced, useLoad } from "@/lib/wms/use-load";
+import { useLoad } from "@/lib/wms/use-load";
 import { currentStockAction, currentStockPageAction } from "@/server/actions/reports";
 
 import { PageCard, tableClass } from "../../_components/wms/page-card";
+import { SearchBox } from "../../_components/wms/search-box";
 import { successBadgeClassName } from "../../_components/wms/status-badges";
 import { EmptyRow, LoadingRows } from "../../_components/wms/table-states";
 import { StockCardSheet } from "./stock-card-sheet";
@@ -43,7 +43,6 @@ export function StockScreen() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [cardItem, setCardItem] = useState<StockRow | null>(null);
-  const bouncedQ = useDebounced(q);
 
   const { data, loading } = useLoad(
     () =>
@@ -51,12 +50,12 @@ export function StockScreen() {
         currentStockPageAction({
           type: type === "ALL" ? undefined : type,
           lowOnly,
-          q: bouncedQ || undefined,
+          q: q || undefined,
           page,
           pageSize,
         }),
       ),
-    [type, lowOnly, bouncedQ, page, pageSize],
+    [type, lowOnly, q, page, pageSize],
   );
 
   const rows = data?.rows ?? [];
@@ -73,7 +72,7 @@ export function StockScreen() {
 
   async function exportCsv() {
     const allRows = await unwrapAs<StockRow[]>(
-      currentStockAction({ type: type === "ALL" ? undefined : type, lowOnly, q: bouncedQ || undefined }),
+      currentStockAction({ type: type === "ALL" ? undefined : type, lowOnly, q: q || undefined }),
     );
     if (allRows === null) return;
     downloadCsv(
@@ -92,20 +91,15 @@ export function StockScreen() {
         )}
         actions={
           <>
-            <InputGroup className="h-7 w-full md:w-64">
-              <InputGroupAddon align="inline-start">
-                <Search className="size-3.5" />
-              </InputGroupAddon>
-              <InputGroupInput
-                className="h-7"
-                placeholder={t("Search by code, name, or specifications...")}
-                value={q}
-                onChange={(event) => {
-                  setQ(event.target.value);
-                  setPage(1);
-                }}
-              />
-            </InputGroup>
+            <SearchBox
+              className="md:w-80"
+              placeholder={t("Search by code, name, or specifications...")}
+              value={q}
+              onSearch={(value) => {
+                setQ(value);
+                setPage(1);
+              }}
+            />
             <Button variant="outline" size="sm" onClick={() => void exportCsv()} disabled={rows.length === 0}>
               <Download /> {t("Export CSV")}
             </Button>

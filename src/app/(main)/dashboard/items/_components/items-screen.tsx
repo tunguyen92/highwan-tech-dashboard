@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { ChevronLeft, ChevronRight, MoreHorizontal, Plus, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +16,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -26,11 +25,12 @@ import { unwrap, unwrapAs } from "@/lib/wms/action-client";
 import type { ItemType } from "@/lib/wms/constants";
 import { formatPrice, formatQty } from "@/lib/wms/format";
 import type { ItemDTO } from "@/lib/wms/types";
-import { useDebounced, useLoad } from "@/lib/wms/use-load";
+import { useLoad } from "@/lib/wms/use-load";
 import { listItemsPageAction, setItemActiveAction } from "@/server/actions/items";
 
 import { ConfirmDialog } from "../../_components/wms/confirm-dialogs";
 import { PageCard, tableClass } from "../../_components/wms/page-card";
+import { SearchBox } from "../../_components/wms/search-box";
 import { ItemTypeBadge } from "../../_components/wms/status-badges";
 import { EmptyRow, LoadingRows } from "../../_components/wms/table-states";
 import { useCan } from "../../_components/wms/user-context";
@@ -53,20 +53,19 @@ export function ItemsScreen() {
   const [form, setForm] = useState<{ item: ItemDTO | null } | null>(null);
   const [whereUsed, setWhereUsed] = useState<ItemDTO | null>(null);
   const [toggle, setToggle] = useState<ItemDTO | null>(null);
-  const debouncedQ = useDebounced(q);
 
   const { data, loading, reload } = useLoad(
     () =>
       unwrapAs<ItemListResult>(
         listItemsPageAction({
           type: type === "ALL" ? undefined : type,
-          q: debouncedQ || undefined,
+          q: q || undefined,
           includeInactive,
           page,
           pageSize,
         }),
       ),
-    [type, includeInactive, debouncedQ, page, pageSize],
+    [type, includeInactive, q, page, pageSize],
   );
 
   const rows = data?.rows ?? [];
@@ -89,20 +88,15 @@ export function ItemsScreen() {
         )}
         actions={
           <>
-            <InputGroup className="h-7 w-full md:w-64">
-              <InputGroupAddon align="inline-start">
-                <Search className="size-3.5" />
-              </InputGroupAddon>
-              <InputGroupInput
-                className="h-7"
-                placeholder={t("Search by code, name, or specifications...")}
-                value={q}
-                onChange={(event) => {
-                  setQ(event.target.value);
-                  setPage(1);
-                }}
-              />
-            </InputGroup>
+            <SearchBox
+              className="md:w-80"
+              placeholder={t("Search by code, name, or specifications...")}
+              value={q}
+              onSearch={(value) => {
+                setQ(value);
+                setPage(1);
+              }}
+            />
             {canWrite ? (
               <Button size="sm" onClick={() => setForm({ item: null })}>
                 <Plus /> {t("Add item")}

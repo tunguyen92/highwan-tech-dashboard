@@ -20,26 +20,19 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n/provider";
 import { unwrapAs } from "@/lib/wms/action-client";
-import type { ItemDTO } from "@/lib/wms/types";
 import { createBomDraftAction } from "@/server/actions/boms";
 
 import { ItemPicker } from "../../_components/wms/item-picker";
+import { useItems } from "../../_components/wms/use-items";
 
 const createBomFormSchema = z.object({ itemId: z.string().min(1, "Select an item.") });
 type CreateBomFormValues = z.infer<typeof createBomFormSchema>;
 
 /** Starts an empty draft BOM for a finished product or a semi-finished item, then opens the editor */
-export function CreateBomDialog({
-  open,
-  onOpenChange,
-  items,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  items: ItemDTO[];
-}) {
+export function CreateBomDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useT();
   const router = useRouter();
+  const { items, loading: itemsLoading } = useItems();
   const form = useForm<CreateBomFormValues>({
     resolver: zodResolver(createBomFormSchema),
     mode: "onChange",
@@ -78,7 +71,7 @@ export function CreateBomDialog({
                   items={items}
                   value={field.value || null}
                   allowedTypes={["PRODUCT", "SEMI"]}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || itemsLoading}
                   onChange={(item) => field.onChange(item._id)}
                 />
                 {fieldState.error?.message ? <FieldError>{t(fieldState.error.message)}</FieldError> : null}
