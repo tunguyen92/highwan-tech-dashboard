@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import Decimal from "decimal.js";
-import ExcelJS from "exceljs";
 import { ArrowLeft, ClipboardPaste, Download, Plus, Printer, Save, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
@@ -24,11 +23,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useT } from "@/lib/i18n/provider";
 import { invalidateWmsAfter, unwrapAs } from "@/lib/wms/action-client";
 import {
+  DEFAULT_VOUCHER_ISSUE_REASON,
   isQuantityValidForUnit,
+  VOUCHER_ISSUE_REASON_LABEL,
+  VOUCHER_ISSUE_REASONS,
   VOUCHER_REMARK_UNIT,
   VOUCHER_RULES,
   VOUCHER_TYPE,
   VOUCHER_TYPE_LABEL,
+  type VoucherIssueReason,
   type VoucherRemarkUnit,
   type VoucherType,
 } from "@/lib/wms/constants";
@@ -44,21 +47,25 @@ import { QtyInput } from "../../_components/wms/qty-input";
 import { VoucherStatusBadge } from "../../_components/wms/status-badges";
 import { useItems } from "../../_components/wms/use-items";
 import { useCan } from "../../_components/wms/user-context";
-import { formatVoucherRemark, type VoucherDocumentLine, VoucherPaper } from "./voucher-paper";
+import { createVoucherIssueWorkbook } from "./voucher-issue-excel";
+import { formatVoucherRemark, getVoucherRemarkText, type VoucherDocumentLine, VoucherPaper } from "./voucher-paper";
+import { VoucherRemarkInput } from "./voucher-remark-input";
 
 const voucherTypeValues = Object.values(VOUCHER_TYPE) as [VoucherType, ...VoucherType[]];
 const remarkUnitValues = Object.values(VOUCHER_REMARK_UNIT) as [VoucherRemarkUnit, ...VoucherRemarkUnit[]];
+const issueReasonValues = Object.keys(VOUCHER_ISSUE_REASONS) as [VoucherIssueReason, ...VoucherIssueReason[]];
 const voucherDocumentFormSchema = z.object({
   type: z.enum(voucherTypeValues),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   documentNumber: z.string().max(100),
+  issueReason: z.enum(issueReasonValues),
   lines: z.array(
     z.object({
       key: z.number(),
       itemId: z.string().nullable(),
       quantity: z.string(),
-      remarkQuantity: z.string(),
-      remarkUnit: z.enum(remarkUnitValues),
+      remarkText: z.string().max(300),
+      remarkUnit: z.union([z.enum(remarkUnitValues), z.literal("")]),
       note: z.string().max(300),
     }),
   ),
@@ -89,6 +96,7 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
       type: "EXPORT_PRODUCT",
       date: todayYmd(),
       documentNumber: "",
+      issueReason: DEFAULT_VOUCHER_ISSUE_REASON,
       lines: [],
     },
   });
@@ -96,6 +104,7 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
   const type = useWatch({ control: form.control, name: "type" });
   const date = useWatch({ control: form.control, name: "date" });
   const documentNumber = useWatch({ control: form.control, name: "documentNumber" });
+  const issueReason = useWatch({ control: form.control, name: "issueReason" });
   const lines = useWatch({ control: form.control, name: "lines" }) ?? [];
   const { isSubmitting: busy } = form.formState;
   const { reset } = form;
@@ -155,12 +164,13 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
       type: loaded.type,
       date: toYmd(loaded.voucherDate),
       documentNumber: loaded.documentNumber ?? "",
+      issueReason: loaded.issueReason ?? DEFAULT_VOUCHER_ISSUE_REASON,
       lines: loaded.lines.map((line) => ({
         key: nextKey.current++,
         itemId: line.itemId,
         quantity: line.quantity,
-        remarkQuantity: line.remarkQuantity ?? "",
-        remarkUnit: line.remarkUnit ?? VOUCHER_REMARK_UNIT.BOX,
+        remarkText: getVoucherRemarkText(line),
+        remarkUnit: line.remarkUnit ?? "",
         note: line.note ?? "",
       })),
     });
@@ -179,7 +189,7 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
   const paperLines = lines.map((line) => ({
     item: line.itemId ? itemById.get(line.itemId) : undefined,
     quantity: line.quantity,
-    remarkQuantity: line.remarkQuantity,
+    remarkText: line.remarkText,
     remarkUnit: line.remarkUnit,
     note: line.note,
   }));
@@ -192,8 +202,7 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
     const options = { shouldDirty: true };
     if (patch.itemId !== undefined) form.setValue(`lines.${index}.itemId`, patch.itemId, options);
     if (patch.quantity !== undefined) form.setValue(`lines.${index}.quantity`, patch.quantity, options);
-    if (patch.remarkQuantity !== undefined)
-      form.setValue(`lines.${index}.remarkQuantity`, patch.remarkQuantity, options);
+    if (patch.remarkText !== undefined) form.setValue(`lines.${index}.remarkText`, patch.remarkText, options);
     if (patch.remarkUnit !== undefined) form.setValue(`lines.${index}.remarkUnit`, patch.remarkUnit, options);
     if (patch.note !== undefined) form.setValue(`lines.${index}.note`, patch.note, options);
   }
@@ -214,8 +223,8 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
             key: nextKey.current++,
             itemId: item._id,
             quantity,
-            remarkQuantity: "",
-            remarkUnit: VOUCHER_REMARK_UNIT.BOX,
+            remarkText: "",
+            remarkUnit: "",
             note: "",
           },
         ];
@@ -251,14 +260,7 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
     if (
       filled.some((line) => {
         const item = itemById.get(line.itemId);
-        const remarkQuantity = line.remarkQuantity.trim();
-        return (
-          !(Number(line.quantity) > 0) ||
-          !item ||
-          !isQuantityValidForUnit(line.quantity, item.unit) ||
-          (remarkQuantity !== "" &&
-            (!(Number(remarkQuantity) > 0) || !isQuantityValidForUnit(remarkQuantity, line.remarkUnit)))
-        );
+        return !(Number(line.quantity) > 0) || !item || !isQuantityValidForUnit(line.quantity, item.unit);
       })
     ) {
       toast.error(t("Every line needs a valid quantity for its unit."));
@@ -271,11 +273,12 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
           type: values.type,
           voucherDate: ymdToDate(values.date).toISOString(),
           documentNumber: values.documentNumber.trim() || undefined,
+          issueReason: values.issueReason,
           lines: filled.map((line) => ({
             itemId: line.itemId,
             quantity: line.quantity,
-            remarkQuantity: line.remarkQuantity.trim() || undefined,
-            remarkUnit: line.remarkQuantity.trim() ? line.remarkUnit : undefined,
+            remarkText: line.remarkText.trim(),
+            remarkUnit: line.remarkUnit || undefined,
             note: line.note.trim() || undefined,
           })),
         }),
@@ -331,32 +334,12 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
 
   async function downloadXlsx() {
     try {
-      const workbook = new ExcelJS.Workbook();
-      const worksheet = workbook.addWorksheet(direction === "OUT" ? "Phieu xuat kho" : "Phieu nhap kho");
-      worksheet.columns = [{ width: 8 }, { width: 18 }, { width: 38 }, { width: 16 }, { width: 12 }, { width: 24 }];
-      worksheet.addRow([direction === "OUT" ? "DELIVERY NOTE" : "GOODS RECEIPT"]);
-      worksheet.mergeCells(1, 1, 1, 6);
-      worksheet.getRow(1).font = { bold: true, size: 16 };
-      worksheet.addRow(["Số:", documentNumber || loaded?.voucherNo || ""]);
-      worksheet.addRow(["Ngày:", date]);
-      worksheet.addRow([]);
-      const header = worksheet.addRow(
-        direction === "OUT"
-          ? ["No.", "CODE", "PART NAME", "QUANTITY", "UNIT", "REMARK (BOX / BAG)"]
-          : ["No.", "CODE", "ITEM NAME", "QUANTITY", "UNIT", "REMARK"],
-      );
-      header.font = { bold: true };
-      paperLines.forEach((line, index) => {
-        worksheet.addRow([
-          index + 1,
-          line.item?.code ?? "",
-          [line.item?.name, line.item?.spec].filter(Boolean).join(" · "),
-          line.quantity,
-          line.item?.unit ?? "",
-          formatVoucherRemark(line),
-        ]);
+      const workbook = createVoucherIssueWorkbook({
+        documentNumber: documentNumber || loaded?.voucherNo || "",
+        date,
+        issueReason,
+        lines: paperLines,
       });
-      worksheet.addRow(["", "", "TOTAL", total]);
 
       const buffer = await workbook.xlsx.writeBuffer();
       const blob = new Blob([new Uint8Array(buffer)], {
@@ -490,6 +473,29 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
                     {...form.register("documentNumber")}
                   />
                 </Field>
+                <Field>
+                  <FieldLabel htmlFor="voucher-issue-reason">{t("Issue reason")}</FieldLabel>
+                  <Select
+                    value={issueReason}
+                    onValueChange={(value) =>
+                      form.setValue("issueReason", value as VoucherIssueReason, { shouldDirty: true })
+                    }
+                    disabled={!editable}
+                  >
+                    <SelectTrigger id="voucher-issue-reason" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {issueReasonValues.map((reason) => (
+                          <SelectItem key={reason} value={reason}>
+                            {t(VOUCHER_ISSUE_REASON_LABEL[reason])}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
               </FieldGroup>
 
               {editable ? (
@@ -503,8 +509,8 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
                         key: nextKey.current++,
                         itemId: null,
                         quantity: "",
-                        remarkQuantity: "",
-                        remarkUnit: VOUCHER_REMARK_UNIT.BOX,
+                        remarkText: "",
+                        remarkUnit: "",
                         note: "",
                       })
                     }
@@ -575,32 +581,13 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
                           </TableCell>
                           <TableCell>
                             {editable ? (
-                              <div className="flex items-center gap-2">
-                                <QtyInput
-                                  aria-label={`${t("Remark quantity")} ${index + 1}`}
-                                  value={line.remarkQuantity}
-                                  onChange={(remarkQuantity) => patchLine(line.key, { remarkQuantity })}
-                                />
-                                <Select
-                                  value={line.remarkUnit}
-                                  onValueChange={(value) =>
-                                    patchLine(line.key, { remarkUnit: value as VoucherRemarkUnit })
-                                  }
-                                >
-                                  <SelectTrigger className="w-24" aria-label={`${t("Remark package")} ${index + 1}`}>
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectGroup>
-                                      {Object.values(VOUCHER_REMARK_UNIT).map((unit) => (
-                                        <SelectItem key={unit} value={unit}>
-                                          {unit}
-                                        </SelectItem>
-                                      ))}
-                                    </SelectGroup>
-                                  </SelectContent>
-                                </Select>
-                              </div>
+                              <VoucherRemarkInput
+                                index={index}
+                                text={line.remarkText}
+                                unit={line.remarkUnit}
+                                onTextChange={(remarkText) => patchLine(line.key, { remarkText })}
+                                onUnitChange={(remarkUnit) => patchLine(line.key, { remarkUnit })}
+                              />
                             ) : (
                               formatVoucherRemark(line)
                             )}
@@ -684,6 +671,7 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
                 direction={direction}
                 documentNumber={documentNumber || loaded?.voucherNo || ""}
                 date={date}
+                issueReason={issueReason}
                 lines={paperLines}
                 previewZoom={previewZoom}
               />
@@ -699,6 +687,7 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
                 direction={direction}
                 documentNumber={documentNumber || loaded?.voucherNo || ""}
                 date={date}
+                issueReason={issueReason}
                 lines={paperLines}
               />
             </div>,

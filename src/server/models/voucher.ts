@@ -1,10 +1,12 @@
 import { type Model, model, models, Schema, type Types } from "mongoose";
 
 import {
+  VOUCHER_ISSUE_REASONS,
   VOUCHER_REMARK_UNIT,
   VOUCHER_RULES,
   VOUCHER_STATUS,
   VOUCHER_TYPE,
+  type VoucherIssueReason,
   type VoucherRemarkUnit,
   type VoucherStatus,
   type VoucherType,
@@ -23,6 +25,7 @@ export interface IVoucherLine {
   quantity: Types.Decimal128; // Actual quantity in/out (> 0)
   normQuantity?: Types.Decimal128; // Legacy BOM norm snapshot from previously created vouchers
   remarkQuantity?: Types.Decimal128;
+  remarkText?: string;
   remarkUnit?: VoucherRemarkUnit;
   note?: string;
 }
@@ -31,6 +34,7 @@ export interface IVoucher {
   _id: Types.ObjectId;
   voucherNo?: string; // Assigned on confirm: PN-2026-00012
   documentNumber?: string;
+  issueReason?: VoucherIssueReason;
   type: VoucherType;
   direction: "IN" | "OUT"; // Derived from type
   status: VoucherStatus;
@@ -60,6 +64,7 @@ const LineSchema = new Schema<IVoucherLine>(
     quantity: { type: Schema.Types.Decimal128, required: true },
     normQuantity: { type: Schema.Types.Decimal128 },
     remarkQuantity: { type: Schema.Types.Decimal128 },
+    remarkText: { type: String, trim: true, maxlength: 300 },
     remarkUnit: { type: String, enum: Object.values(VOUCHER_REMARK_UNIT) },
     note: { type: String, trim: true },
   },
@@ -70,6 +75,7 @@ const VoucherSchema = new Schema<IVoucher>(
   {
     voucherNo: { type: String },
     documentNumber: { type: String, trim: true, maxlength: 100 },
+    issueReason: { type: String, enum: Object.keys(VOUCHER_ISSUE_REASONS) },
     type: { type: String, enum: Object.values(VOUCHER_TYPE), required: true },
     direction: { type: String, enum: ["IN", "OUT"], required: true },
     status: { type: String, enum: Object.values(VOUCHER_STATUS), default: VOUCHER_STATUS.DRAFT },

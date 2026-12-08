@@ -7,6 +7,7 @@ import {
   QTY_MAX_DECIMAL_PLACES,
   ROLE,
   SALE_PRODUCTION_LINE_NAMES,
+  VOUCHER_ISSUE_REASONS,
   VOUCHER_REMARK_UNIT,
   VOUCHER_STATUS,
   VOUCHER_TYPE,
@@ -14,6 +15,10 @@ import {
 
 // Note: files marked "use server" may only export async functions, so schemas live here.
 const enumOf = <T extends Record<string, string>>(o: T) => z.enum(Object.values(o) as [T[keyof T], ...T[keyof T][]]);
+const issueReasons = Object.keys(VOUCHER_ISSUE_REASONS) as [
+  keyof typeof VOUCHER_ISSUE_REASONS,
+  ...(keyof typeof VOUCHER_ISSUE_REASONS)[],
+];
 const quantitySchema = (maxDecimalPlaces: number) =>
   z
     .union([z.string(), z.number()])
@@ -97,6 +102,7 @@ export const voucherDraftSchema = z.object({
   type: enumOf(VOUCHER_TYPE),
   voucherDate: z.coerce.date(),
   documentNumber: z.string().trim().max(100).optional(),
+  issueReason: z.enum(issueReasons).optional(),
   batchNote: z.string().trim().max(200).optional(),
   note: z.string().trim().max(1000).optional(),
   lines: z
@@ -105,6 +111,7 @@ export const voucherDraftSchema = z.object({
         itemId: objectId,
         quantity: qty,
         remarkQuantity: qty.optional(),
+        remarkText: z.string().trim().max(300).optional(),
         remarkUnit: enumOf(VOUCHER_REMARK_UNIT).optional(),
         note: z.string().trim().max(300).optional(),
       }),

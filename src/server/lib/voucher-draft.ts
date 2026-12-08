@@ -1,4 +1,4 @@
-import { maxQuantityDecimalPlacesForUnit, type VoucherRemarkUnit } from "@/lib/wms/constants";
+import { maxQuantityDecimalPlacesForUnit, type VoucherIssueReason, type VoucherRemarkUnit } from "@/lib/wms/constants";
 import { Item } from "@/server/models/item";
 import { VOUCHER_RULES, VOUCHER_STATUS, Voucher, type VoucherType } from "@/server/models/voucher";
 
@@ -8,12 +8,14 @@ export type DraftInput = {
   type: VoucherType;
   voucherDate: Date;
   documentNumber?: string;
+  issueReason?: VoucherIssueReason;
   batchNote?: string;
   note?: string;
   lines: {
     itemId: string;
     quantity: string | number;
     remarkQuantity?: string | number;
+    remarkText?: string;
     remarkUnit?: VoucherRemarkUnit;
     note?: string;
   }[];
@@ -56,6 +58,7 @@ async function build(input: DraftInput) {
       unit: it.unit,
       quantity: qty,
       remarkQuantity,
+      remarkText: l.remarkText,
       remarkUnit: l.remarkUnit,
       note: l.note,
     };
@@ -66,6 +69,7 @@ async function build(input: DraftInput) {
     direction: rule.direction,
     voucherDate: input.voucherDate,
     documentNumber: input.type === "PRODUCTION_RECEIPT" ? undefined : input.documentNumber,
+    issueReason: rule.direction === "OUT" ? input.issueReason : undefined,
     period: vnPeriod(input.voucherDate),
     batchNote: input.batchNote,
     note: input.note,
@@ -83,6 +87,7 @@ export async function updateDraftVoucher(voucherId: string, input: DraftInput) {
   const data = await build(input);
   const unset: Record<string, string> = { productionRef: "" };
   if (!data.documentNumber) unset.documentNumber = "";
+  if (!data.issueReason) unset.issueReason = "";
   const res = await Voucher.updateOne(
     { _id: voucherId, status: VOUCHER_STATUS.DRAFT },
     { $set: data, ...(Object.keys(unset).length ? { $unset: unset } : {}) },

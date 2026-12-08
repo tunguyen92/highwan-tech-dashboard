@@ -51,6 +51,23 @@ export const VOUCHER_REMARK_UNIT = {
 } as const;
 export type VoucherRemarkUnit = (typeof VOUCHER_REMARK_UNIT)[keyof typeof VOUCHER_REMARK_UNIT];
 
+export const VOUCHER_ISSUE_REASONS = {
+  PROCESSING_DELIVERY: "Giao hàng gia công",
+  SAMPLE: "Hàng mẫu",
+  NOT_GOOD: "Hàng Not good",
+  RETURN_NOT_GOOD: "Trả hàng Not good",
+  RETURN_MATERIAL: "Trả nguyên vật liệu",
+} as const;
+export type VoucherIssueReason = keyof typeof VOUCHER_ISSUE_REASONS;
+export const DEFAULT_VOUCHER_ISSUE_REASON: VoucherIssueReason = "PROCESSING_DELIVERY";
+export const VOUCHER_ISSUE_REASON_LABEL: Record<VoucherIssueReason, string> = {
+  PROCESSING_DELIVERY: "Processing delivery",
+  SAMPLE: "Samples",
+  NOT_GOOD: "Not good goods",
+  RETURN_NOT_GOOD: "Return not good goods",
+  RETURN_MATERIAL: "Return raw materials",
+};
+
 export const BOM_STATUS = {
   DRAFT: "DRAFT",
   ACTIVE: "ACTIVE",

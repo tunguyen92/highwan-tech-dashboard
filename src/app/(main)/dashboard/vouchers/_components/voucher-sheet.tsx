@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { useRouter } from "next/navigation";
+
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import Decimal from "decimal.js";
@@ -16,10 +18,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/i18n/provider";
 import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
 import {
+  DEFAULT_VOUCHER_ISSUE_REASON,
   isQuantityValidForUnit,
+  VOUCHER_ISSUE_REASONS,
   VOUCHER_REMARK_UNIT,
   VOUCHER_RULES,
   VOUCHER_TYPE,
+  type VoucherIssueReason,
   type VoucherRemarkUnit,
   type VoucherType,
 } from "@/lib/wms/constants";
@@ -38,24 +43,27 @@ import { type PastedRow, PasteLinesDialog } from "../../_components/wms/paste-li
 import { VoucherStatusBadge } from "../../_components/wms/status-badges";
 import { useItems } from "../../_components/wms/use-items";
 import { useCan } from "../../_components/wms/user-context";
+import { getVoucherRemarkText } from "./voucher-paper";
 import { type VoucherSheetDialog, VoucherSheetDialogs } from "./voucher-sheet-dialogs";
 import { VoucherSheetFields } from "./voucher-sheet-fields";
 import { type VoucherSheetLine, VoucherSheetLines } from "./voucher-sheet-lines";
 
 const voucherTypeValues = Object.values(VOUCHER_TYPE) as [VoucherType, ...VoucherType[]];
 const remarkUnitValues = Object.values(VOUCHER_REMARK_UNIT) as [VoucherRemarkUnit, ...VoucherRemarkUnit[]];
+const issueReasonValues = Object.keys(VOUCHER_ISSUE_REASONS) as [VoucherIssueReason, ...VoucherIssueReason[]];
 
 const voucherSheetSchema = z.object({
   type: z.enum(voucherTypeValues),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   documentNumber: z.string().max(100),
+  issueReason: z.enum(issueReasonValues),
   note: z.string().max(1000),
   lines: z.array(
     z.object({
       itemId: z.string().nullable(),
       quantity: z.string(),
-      remarkQuantity: z.string(),
-      remarkUnit: z.enum(remarkUnitValues),
+      remarkText: z.string().max(300),
+      remarkUnit: z.union([z.enum(remarkUnitValues), z.literal("")]),
       note: z.string().max(300),
     }),
   ),
@@ -75,6 +83,7 @@ export function VoucherSheet({
   onChanged: () => void;
 }) {
   const t = useT();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const canWrite = useCan("voucher:write");
   const canConfirm = useCan("voucher:confirm");
@@ -90,6 +99,7 @@ export function VoucherSheet({
       type: direction === "IN" ? "IMPORT_MATERIAL" : "EXPORT_PRODUCT",
       date: todayYmd(),
       documentNumber: "",
+      issueReason: DEFAULT_VOUCHER_ISSUE_REASON,
       note: "",
       lines: [],
     },
@@ -98,6 +108,7 @@ export function VoucherSheet({
   const type = useWatch({ control: form.control, name: "type" });
   const date = useWatch({ control: form.control, name: "date" });
   const documentNumber = useWatch({ control: form.control, name: "documentNumber" });
+  const issueReason = useWatch({ control: form.control, name: "issueReason" });
   const note = useWatch({ control: form.control, name: "note" });
   const lines = useWatch({ control: form.control, name: "lines" });
   const busy = form.formState.isSubmitting;
@@ -118,12 +129,13 @@ export function VoucherSheet({
       type: loaded.type,
       date: toYmd(loaded.voucherDate),
       documentNumber: loaded.documentNumber ?? "",
+      issueReason: loaded.issueReason ?? DEFAULT_VOUCHER_ISSUE_REASON,
       note: loaded.note ?? "",
       lines: loaded.lines.map((line) => ({
         itemId: line.itemId,
         quantity: line.quantity,
-        remarkQuantity: line.remarkQuantity ?? "",
-        remarkUnit: line.remarkUnit ?? VOUCHER_REMARK_UNIT.BOX,
+        remarkText: getVoucherRemarkText(line),
+        remarkUnit: line.remarkUnit ?? "",
         note: line.note ?? "",
       })),
     });
@@ -144,8 +156,7 @@ export function VoucherSheet({
     const options = { shouldDirty: true };
     if (patch.itemId !== undefined) form.setValue(`lines.${index}.itemId`, patch.itemId, options);
     if (patch.quantity !== undefined) form.setValue(`lines.${index}.quantity`, patch.quantity, options);
-    if (patch.remarkQuantity !== undefined)
-      form.setValue(`lines.${index}.remarkQuantity`, patch.remarkQuantity, options);
+    if (patch.remarkText !== undefined) form.setValue(`lines.${index}.remarkText`, patch.remarkText, options);
     if (patch.remarkUnit !== undefined) form.setValue(`lines.${index}.remarkUnit`, patch.remarkUnit, options);
     if (patch.note !== undefined) form.setValue(`lines.${index}.note`, patch.note, options);
   }
@@ -181,8 +192,8 @@ export function VoucherSheet({
           {
             itemId: item._id,
             quantity,
-            remarkQuantity: "",
-            remarkUnit: VOUCHER_REMARK_UNIT.BOX,
+            remarkText: "",
+            remarkUnit: "",
             note: "",
           },
         ];
@@ -201,14 +212,7 @@ export function VoucherSheet({
     if (
       filled.some((line) => {
         const item = line.itemId ? itemById.get(line.itemId) : undefined;
-        const remarkQuantity = line.remarkQuantity.trim();
-        return (
-          !(Number(line.quantity) > 0) ||
-          !item ||
-          !isQuantityValidForUnit(line.quantity, item.unit) ||
-          (remarkQuantity !== "" &&
-            (!(Number(remarkQuantity) > 0) || !isQuantityValidForUnit(remarkQuantity, line.remarkUnit)))
-        );
+        return !(Number(line.quantity) > 0) || !item || !isQuantityValidForUnit(line.quantity, item.unit);
       })
     ) {
       toast.error(t("Every line needs a valid quantity for its unit."));
@@ -220,12 +224,13 @@ export function VoucherSheet({
           type: values.type,
           voucherDate: ymdToDate(values.date).toISOString(),
           documentNumber: values.documentNumber.trim() || undefined,
+          issueReason: direction === "OUT" ? values.issueReason : undefined,
           note: values.note.trim() === "" ? undefined : values.note.trim(),
           lines: filled.map((line) => ({
             itemId: line.itemId!,
             quantity: line.quantity,
-            remarkQuantity: line.remarkQuantity.trim() || undefined,
-            remarkUnit: line.remarkQuantity.trim() ? line.remarkUnit : undefined,
+            remarkText: line.remarkText.trim(),
+            remarkUnit: line.remarkUnit || undefined,
             note: line.note.trim() === "" ? undefined : line.note.trim(),
           })),
         }),
@@ -241,7 +246,10 @@ export function VoucherSheet({
   async function handleSave() {
     await form.handleSubmit(
       async (values) => {
-        if (await saveDraft(values)) toast.success(t("Draft voucher saved."));
+        if (await saveDraft(values)) {
+          toast.success(t("Draft voucher saved."));
+          reload();
+        }
       },
       () => toast.error(t("Please check the voucher fields.")),
     )();
@@ -324,12 +332,14 @@ export function VoucherSheet({
               type={type}
               date={date}
               documentNumber={documentNumber}
+              issueReason={direction === "OUT" ? issueReason : undefined}
               note={note}
               voucherTypes={typesOfDirection}
               disabled={!editable}
               onTypeChange={changeType}
               onDateChange={(value) => form.setValue("date", value, { shouldDirty: true })}
               onDocumentNumberChange={(value) => form.setValue("documentNumber", value, { shouldDirty: true })}
+              onIssueReasonChange={(value) => form.setValue("issueReason", value, { shouldDirty: true })}
               onNoteChange={(value) => form.setValue("note", value, { shouldDirty: true })}
             />
             <VoucherSheetLines
@@ -342,8 +352,8 @@ export function VoucherSheet({
                 append({
                   itemId: null,
                   quantity: "",
-                  remarkQuantity: "",
-                  remarkUnit: VOUCHER_REMARK_UNIT.BOX,
+                  remarkText: "",
+                  remarkUnit: "",
                   note: "",
                 })
               }
@@ -367,6 +377,15 @@ export function VoucherSheet({
               ) : null}
             </div>
             <div className="flex gap-2">
+              {direction === "OUT" && currentId ? (
+                <Button
+                  variant="outline"
+                  disabled={busy || form.formState.isDirty || loading}
+                  onClick={() => router.push(`/dashboard/vouchers/export/new?id=${encodeURIComponent(currentId)}`)}
+                >
+                  {t("Preview")}
+                </Button>
+              ) : null}
               <Button variant="outline" onClick={onClose}>
                 {t("Close")}
               </Button>

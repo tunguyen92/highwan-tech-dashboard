@@ -1,6 +1,6 @@
 import Decimal from "decimal.js";
 
-import type { VoucherRemarkUnit } from "@/lib/wms/constants";
+import { VOUCHER_ISSUE_REASONS, type VoucherIssueReason, type VoucherRemarkUnit } from "@/lib/wms/constants";
 import { formatQty } from "@/lib/wms/format";
 import type { ItemDTO } from "@/lib/wms/types";
 
@@ -8,47 +8,43 @@ export type VoucherDocumentLine = {
   key: number;
   itemId: string | null;
   quantity: string;
-  remarkQuantity: string;
-  remarkUnit: VoucherRemarkUnit;
+  remarkText: string;
+  remarkUnit: VoucherRemarkUnit | "";
   note: string;
 };
 
-type PaperLine = {
+export type PaperLine = {
   item: ItemDTO | undefined;
   quantity: string;
-  remarkQuantity: string;
-  remarkUnit: VoucherRemarkUnit;
+  remarkText: string;
+  remarkUnit: VoucherRemarkUnit | "";
   note: string;
 };
 
-export function formatVoucherRemark(line: Pick<VoucherDocumentLine, "remarkQuantity" | "remarkUnit" | "note">) {
-  return line.remarkQuantity ? `${formatQty(line.remarkQuantity)} ${line.remarkUnit}` : line.note;
+export function formatVoucherRemark(line: Pick<VoucherDocumentLine, "remarkText" | "remarkUnit">) {
+  return [line.remarkText, line.remarkUnit].filter(Boolean).join(" ");
+}
+
+export function getVoucherRemarkText(line: { remarkText?: string; remarkQuantity?: string; note?: string }) {
+  return line.remarkText ?? (line.remarkQuantity ? formatQty(line.remarkQuantity) : (line.note ?? ""));
 }
 
 export function VoucherPaper({
   direction,
   documentNumber,
   date,
+  issueReason,
   lines,
   previewZoom,
 }: {
   direction: "IN" | "OUT";
   documentNumber: string;
   date: string;
+  issueReason: VoucherIssueReason;
   lines: PaperLine[];
   previewZoom?: number;
 }) {
-  const units = [...new Set(lines.map((line) => line.item?.unit).filter((unit): unit is string => Boolean(unit)))];
-  const unitLabel = units.length === 1 ? units[0] : "PCS/MET";
-  const total =
-    units.length > 1
-      ? ""
-      : lines
-          .reduce((sum, line) => {
-            if (!/^\d+(\.\d*)?$/.test(line.quantity)) return sum;
-            return sum.plus(line.quantity);
-          }, new Decimal(0))
-          .toString();
+  const { units, unitLabel, total } = getVoucherPaperTotals(lines);
   const dateLabel = formatVoucherDate(date);
 
   return (
@@ -87,7 +83,7 @@ export function VoucherPaper({
             <tr>
               <th className="border border-black p-1.5">Lý do xuất kho:</th>
               <td colSpan={2} className="border border-black p-1.5 text-center">
-                Giao hàng gia công
+                {VOUCHER_ISSUE_REASONS[issueReason]}
               </td>
             </tr>
           </tbody>
@@ -221,7 +217,22 @@ export function VoucherPaper({
   );
 }
 
-function formatVoucherDate(value: string) {
+export function getVoucherPaperTotals(lines: PaperLine[]) {
+  const units = [...new Set(lines.map((line) => line.item?.unit).filter((unit): unit is string => Boolean(unit)))];
+  const unitLabel = units.length === 1 ? units[0] : "PCS/MET";
+  const total =
+    units.length > 1
+      ? ""
+      : lines
+          .reduce((sum, line) => {
+            if (!/^\d+(\.\d*)?$/.test(line.quantity)) return sum;
+            return sum.plus(line.quantity);
+          }, new Decimal(0))
+          .toString();
+  return { units, unitLabel, total };
+}
+
+export function formatVoucherDate(value: string) {
   const [year, month, day] = value.split("-").map(Number);
   if (!year || !month || !day) return "";
   return `Ngày ${day} Tháng ${month} Năm ${year}`;

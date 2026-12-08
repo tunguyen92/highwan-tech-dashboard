@@ -4,22 +4,23 @@ import { ClipboardPaste, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n/provider";
-import { VOUCHER_REMARK_UNIT, type VoucherRemarkUnit } from "@/lib/wms/constants";
+import type { VoucherRemarkUnit } from "@/lib/wms/constants";
 import { formatQty } from "@/lib/wms/format";
 import type { ItemDTO } from "@/lib/wms/types";
 
 import { ItemPicker } from "../../_components/wms/item-picker";
 import { tableClass } from "../../_components/wms/page-card";
 import { QtyInput } from "../../_components/wms/qty-input";
+import { formatVoucherRemark } from "./voucher-paper";
+import { VoucherRemarkInput } from "./voucher-remark-input";
 
 export type VoucherSheetLine = {
   itemId: string | null;
   quantity: string;
-  remarkQuantity: string;
-  remarkUnit: VoucherRemarkUnit;
+  remarkText: string;
+  remarkUnit: VoucherRemarkUnit | "";
   note: string;
 };
 
@@ -125,34 +126,15 @@ export function VoucherSheetLines({
                   </TableCell>
                   <TableCell>
                     {editable ? (
-                      <div className="flex items-center gap-2">
-                        <QtyInput
-                          aria-label={`${t("Remark quantity")} ${index + 1}`}
-                          value={line.remarkQuantity}
-                          onChange={(remarkQuantity) => onPatchLine(index, { remarkQuantity })}
-                        />
-                        <Select
-                          value={line.remarkUnit}
-                          onValueChange={(value) => onPatchLine(index, { remarkUnit: value as VoucherRemarkUnit })}
-                        >
-                          <SelectTrigger className="w-24" aria-label={`${t("Remark package")} ${index + 1}`}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectGroup>
-                              {Object.values(VOUCHER_REMARK_UNIT).map((unit) => (
-                                <SelectItem key={unit} value={unit}>
-                                  {unit}
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                      </div>
+                      <VoucherRemarkInput
+                        index={index}
+                        text={line.remarkText}
+                        unit={line.remarkUnit}
+                        onTextChange={(remarkText) => onPatchLine(index, { remarkText })}
+                        onUnitChange={(remarkUnit) => onPatchLine(index, { remarkUnit })}
+                      />
                     ) : (
-                      <span className="text-muted-foreground">
-                        {line.remarkQuantity ? `${formatQty(line.remarkQuantity)} ${line.remarkUnit}` : ""}
-                      </span>
+                      <span className="text-muted-foreground">{formatVoucherRemark(line)}</span>
                     )}
                   </TableCell>
                   {editable ? (

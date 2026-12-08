@@ -3,6 +3,7 @@ import type {
   ItemType,
   Role,
   SaleProductionLine,
+  VoucherIssueReason,
   VoucherRemarkUnit,
   VoucherStatus,
   VoucherType,
@@ -148,6 +149,7 @@ export type VoucherLineDTO = {
   quantity: string;
   normQuantity?: string;
   remarkQuantity?: string;
+  remarkText?: string;
   remarkUnit?: VoucherRemarkUnit;
   note?: string;
 };
@@ -156,6 +158,7 @@ export type VoucherDTO = {
   _id: string;
   voucherNo?: string;
   documentNumber?: string;
+  issueReason?: VoucherIssueReason;
   type: VoucherType;
   direction: "IN" | "OUT";
   status: VoucherStatus;

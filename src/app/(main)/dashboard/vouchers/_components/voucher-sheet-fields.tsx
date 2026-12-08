@@ -5,29 +5,39 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useT } from "@/lib/i18n/provider";
-import { VOUCHER_TYPE_LABEL, type VoucherType } from "@/lib/wms/constants";
+import {
+  VOUCHER_ISSUE_REASON_LABEL,
+  VOUCHER_ISSUE_REASONS,
+  VOUCHER_TYPE_LABEL,
+  type VoucherIssueReason,
+  type VoucherType,
+} from "@/lib/wms/constants";
 
 export function VoucherSheetFields({
   type,
   date,
   documentNumber,
+  issueReason,
   note,
   voucherTypes,
   disabled,
   onTypeChange,
   onDateChange,
   onDocumentNumberChange,
+  onIssueReasonChange,
   onNoteChange,
 }: {
   type: VoucherType;
   date: string;
   documentNumber: string;
+  issueReason?: VoucherIssueReason;
   note: string;
   voucherTypes: VoucherType[];
   disabled: boolean;
   onTypeChange: (type: VoucherType) => void;
   onDateChange: (date: string) => void;
   onDocumentNumberChange: (value: string) => void;
+  onIssueReasonChange: (value: VoucherIssueReason) => void;
   onNoteChange: (value: string) => void;
 }) {
   const t = useT();
@@ -65,6 +75,29 @@ export function VoucherSheetFields({
           onChange={(event) => onDocumentNumberChange(event.target.value)}
         />
       </Field>
+      {issueReason ? (
+        <Field>
+          <FieldLabel htmlFor="v-issue-reason">{t("Issue reason")}</FieldLabel>
+          <Select
+            value={issueReason}
+            onValueChange={(value) => onIssueReasonChange(value as VoucherIssueReason)}
+            disabled={disabled}
+          >
+            <SelectTrigger id="v-issue-reason" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {(Object.keys(VOUCHER_ISSUE_REASONS) as VoucherIssueReason[]).map((reason) => (
+                  <SelectItem key={reason} value={reason}>
+                    {t(VOUCHER_ISSUE_REASON_LABEL[reason])}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </Field>
+      ) : null}
       <Field>
         <FieldLabel htmlFor="v-note">{t("Notes")}</FieldLabel>
         <Input
