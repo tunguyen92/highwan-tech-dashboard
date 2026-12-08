@@ -15,6 +15,7 @@ import { useT } from "@/lib/i18n/provider";
 import { unwrap, unwrapAs } from "@/lib/wms/action-client";
 import { SALE_PRODUCTION_LINES, type SaleProductionLine } from "@/lib/wms/constants";
 import { firstDayOfMonthYmd, formatDate, formatPrice, formatQty, todayYmd } from "@/lib/wms/format";
+import { getSaleAmountTotals, SALE_VAT_RATES, type SaleVatRate } from "@/lib/wms/sale-amount";
 import type { SaleAmountReport as SaleAmountReportData } from "@/lib/wms/types";
 import { saleAmountAction, saleAmountExportAction } from "@/server/actions/reports";
 
@@ -28,6 +29,7 @@ export function SaleAmountReport() {
   const [from, setFrom] = useState(firstDayOfMonthYmd());
   const [to, setTo] = useState(todayYmd());
   const [productionLine, setProductionLine] = useState<SaleProductionLine>("BIDET");
+  const [vatRate, setVatRate] = useState<SaleVatRate>(0);
   const [exporting, setExporting] = useState(false);
 
   const { data, loading, refreshing, reload } = useCachedLoad(
@@ -39,6 +41,7 @@ export function SaleAmountReport() {
   const deliveries = data?.deliveries ?? [];
   const columns = 6 + deliveries.length;
   const headerRowSpan = deliveries.length > 0 ? 3 : 1;
+  const totals = data ? getSaleAmountTotals(data, vatRate) : null;
 
   async function exportExcel() {
     setExporting(true);
@@ -46,7 +49,7 @@ export function SaleAmountReport() {
       const reports = await unwrapAs<Record<SaleProductionLine, SaleAmountReportData>>(
         saleAmountExportAction({ from, to }),
       );
-      if (reports) await downloadSaleAmountExcel(reports, from, to, t);
+      if (reports) await downloadSaleAmountExcel(reports, from, to, vatRate, t);
     } catch (error) {
       console.error("[sale amount xlsx export]", error);
       toast.error(t("Unable to create the Excel file."));
@@ -174,6 +177,52 @@ export function SaleAmountReport() {
                 </TableCell>
               </TableRow>
             ))}
+          {!loading && data && data.rows.length > 0 && totals ? (
+            <>
+              <TableRow className="bg-muted/50 font-semibold">
+                <TableCell colSpan={3 + deliveries.length + 1}>{t("SUB TOTAL")}</TableCell>
+                <TableCell />
+                <TableCell className="text-right tabular-nums">{formatPrice(totals.subTotal)}</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell colSpan={3} className="font-semibold">
+                  {t("VAT")}
+                </TableCell>
+                {deliveries.map((delivery) => (
+                  <TableCell key={delivery.id} />
+                ))}
+                <TableCell />
+                <TableCell>
+                  <Select value={String(vatRate)} onValueChange={(value) => setVatRate(Number(value) as SaleVatRate)}>
+                    <SelectTrigger size="sm" className="w-24" aria-label={t("VAT")}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {SALE_VAT_RATES.map((rate) => (
+                          <SelectItem key={rate} value={String(rate)}>
+                            {rate}%
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{formatPrice(totals.vat)}</TableCell>
+              </TableRow>
+              <TableRow className="bg-muted font-semibold">
+                <TableCell colSpan={3}>{t("G TOTAL")}</TableCell>
+                {deliveries.map((delivery) => (
+                  <TableCell key={delivery.id} className="text-right tabular-nums">
+                    {formatQty(totals.quantities[delivery.id])}
+                  </TableCell>
+                ))}
+                <TableCell className="text-right tabular-nums">{formatQty(totals.totalQuantity)}</TableCell>
+                <TableCell />
+                <TableCell className="text-right tabular-nums">{formatPrice(totals.grandTotal)}</TableCell>
+              </TableRow>
+            </>
+          ) : null}
         </TableBody>
       </Table>
       <p className="text-muted-foreground px-4 text-xs">

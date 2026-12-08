@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import type { TFunction } from "@/lib/i18n/translate";
 import { SALE_PRODUCTION_LINES, type SaleProductionLine } from "@/lib/wms/constants";
 import { toYmd } from "@/lib/wms/format";
+import { getSaleAmountTotals, type SaleVatRate } from "@/lib/wms/sale-amount";
 import type { SaleAmountReport } from "@/lib/wms/types";
 
 const quantityFormat = "#,##0.##########";
@@ -13,6 +14,7 @@ export async function downloadSaleAmountExcel(
   reports: Record<SaleProductionLine, SaleAmountReport>,
   from: string,
   to: string,
+  vatRate: SaleVatRate,
   t: TFunction,
 ) {
   const workbook = new ExcelJS.Workbook();
@@ -95,6 +97,75 @@ export async function downloadSaleAmountExcel(
       }
       for (let column = lastColumn - 1; column <= lastColumn; column++) {
         worksheet.getRow(row).getCell(column).numFmt = priceFormat;
+      }
+    }
+
+    if (report.rows.length > 0) {
+      const totals = getSaleAmountTotals(report, vatRate);
+      const subTotalRow = worksheet.addRow([
+        t("SUB TOTAL"),
+        ...Array.from({ length: lastColumn - 2 }, () => ""),
+        Number(totals.subTotal),
+      ]);
+      worksheet.mergeCells(subTotalRow.number, 1, subTotalRow.number, lastColumn - 1);
+      const subTotalCell = subTotalRow.getCell(lastColumn);
+      subTotalCell.value = {
+        formula: `SUM(${subTotalCell.address.replace(String(subTotalRow.number), "6")}:${subTotalCell.address.replace(
+          String(subTotalRow.number),
+          String(subTotalRow.number - 1),
+        )})`,
+        result: Number(totals.subTotal),
+      };
+
+      const vatRow = worksheet.addRow([
+        t("VAT"),
+        ...Array.from({ length: lastColumn - 3 }, () => ""),
+        vatRate / 100,
+        Number(totals.vat),
+      ]);
+      worksheet.mergeCells(vatRow.number, 1, vatRow.number, lastColumn - 2);
+      vatRow.getCell(lastColumn - 1).numFmt = "0%";
+      vatRow.getCell(lastColumn - 1).dataValidation = {
+        type: "list",
+        allowBlank: false,
+        formulae: ['"0%,5%,8%,10%"'],
+      };
+      vatRow.getCell(lastColumn).numFmt = priceFormat;
+      vatRow.getCell(lastColumn).value = {
+        formula: `${subTotalCell.address}*${vatRow.getCell(lastColumn - 1).address}`,
+        result: Number(totals.vat),
+      };
+
+      const grandTotalRow = worksheet.addRow([
+        t("G TOTAL"),
+        "",
+        "",
+        ...report.deliveries.map((delivery) => Number(totals.quantities[delivery.id])),
+        Number(totals.totalQuantity),
+        "",
+        Number(totals.grandTotal),
+      ]);
+      worksheet.mergeCells(grandTotalRow.number, 1, grandTotalRow.number, 3);
+      for (let column = 4; column <= lastColumn - 2; column++) {
+        const cell = grandTotalRow.getCell(column);
+        cell.value = {
+          formula: `SUM(${cell.address.replace(String(grandTotalRow.number), "6")}:${cell.address.replace(
+            String(grandTotalRow.number),
+            String(subTotalRow.number - 1),
+          )})`,
+          result: Number(cell.value),
+        };
+      }
+      grandTotalRow.getCell(lastColumn).value = {
+        formula: `${subTotalCell.address}-${vatRow.getCell(lastColumn).address}`,
+        result: Number(totals.grandTotal),
+      };
+      for (let row = subTotalRow.number; row <= worksheet.rowCount; row++) {
+        worksheet.getRow(row).font = { bold: true };
+        worksheet.getRow(row).getCell(lastColumn).numFmt = priceFormat;
+      }
+      for (let column = 4; column <= lastColumn - 2; column++) {
+        grandTotalRow.getCell(column).numFmt = quantityFormat;
       }
     }
   }
