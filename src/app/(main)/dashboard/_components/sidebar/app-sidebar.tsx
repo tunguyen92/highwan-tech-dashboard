@@ -1,10 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 
 import { useShallow } from "zustand/react/shallow";
 
-import { AppLogo } from "@/components/app-logo";
 import {
   Sidebar,
   SidebarContent,
@@ -44,7 +44,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
               <Link prefetch={false} href="/dashboard">
-                <AppLogo viewBox="72 96 356 308" />
+                <Image
+                  src="/images/logo.png"
+                  alt=""
+                  width={400}
+                  height={400}
+                  className="size-4 shrink-0 object-contain"
+                />
                 <span className="text-base font-semibold">{t(APP_CONFIG.name)}</span>
               </Link>
             </SidebarMenuButton>

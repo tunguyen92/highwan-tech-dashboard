@@ -1,6 +1,6 @@
+import Image from "next/image";
 import { redirect } from "next/navigation";
 
-import { Command } from "lucide-react";
 import type { Metadata } from "next";
 
 import { LanguageSwitcher } from "@/components/language-switcher";
@@ -24,9 +24,15 @@ export default async function Page() {
       <aside className="bg-primary hidden lg:flex lg:w-1/3">
         <div className="flex h-full flex-col items-center justify-center p-12 text-center">
           <div className="flex flex-col gap-6">
-            <Command aria-hidden="true" className="text-primary-foreground mx-auto size-12" />
+            <Image
+              src="/images/highwantech.png"
+              alt="Highwantech"
+              width={1112}
+              height={944}
+              priority
+              className="mx-auto h-auto w-full max-w-xs brightness-0 invert"
+            />
             <div className="flex flex-col gap-2">
-              <h2 className="text-primary-foreground text-5xl font-light">{t(APP_CONFIG.name)}</h2>
               <p className="text-primary-foreground/80 text-xl">
                 {t("Sign in to manage stock in, stock out, and inventory.")}
               </p>
