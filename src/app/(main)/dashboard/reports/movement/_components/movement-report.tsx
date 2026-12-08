@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Download } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 
 import { CalendarDatePicker } from "@/components/calendar-date-picker";
 import { Button } from "@/components/ui/button";
@@ -14,11 +14,11 @@ import { unwrapAs } from "@/lib/wms/action-client";
 import { downloadCsv } from "@/lib/wms/csv";
 import { firstDayOfMonthYmd, formatQty, todayYmd } from "@/lib/wms/format";
 import type { SummaryRow } from "@/lib/wms/types";
-import { useLoad } from "@/lib/wms/use-load";
 import { stockSummaryAction } from "@/server/actions/reports";
 
 import { PageCard, tableClass } from "../../../_components/wms/page-card";
 import { EmptyRow, LoadingRows } from "../../../_components/wms/table-states";
+import { useCachedLoad } from "../../../_components/wms/use-cached-load";
 
 type TypeFilter = "ALL" | "MATERIAL" | "SEMI" | "PRODUCT";
 
@@ -28,31 +28,42 @@ export function MovementReport() {
   const [to, setTo] = useState(todayYmd());
   const [type, setType] = useState<TypeFilter>("ALL");
 
-  const { data, loading } = useLoad(
+  const { data, loading, failed, refreshing, reload, fetchFresh } = useCachedLoad(
+    "movement-report",
+    "report",
     () => unwrapAs<SummaryRow[]>(stockSummaryAction({ from, to, type: type === "ALL" ? undefined : type })),
     [from, to, type],
   );
   const rows = data ?? [];
+
+  async function exportCsv() {
+    const freshRows = await fetchFresh();
+    if (!freshRows) return;
+    downloadCsv(
+      `nhap-xuat-ton_${from}_${to}.csv`,
+      [t("Code"), t("Name"), t("Spec"), t("UoM"), t("Opening"), t("In"), t("Out"), t("Closing")],
+      freshRows.map((r) => [r.code, r.name, r.spec ?? "", r.unit, r.opening, r.in, r.out, r.closing]),
+    );
+  }
 
   return (
     <PageCard
       title={t("Stock in / out / balance report")}
       description={t("Opening balance, total in, total out and closing balance per item.")}
       actions={
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={rows.length === 0}
-          onClick={() =>
-            downloadCsv(
-              `nhap-xuat-ton_${from}_${to}.csv`,
-              [t("Code"), t("Name"), t("Spec"), t("UoM"), t("Opening"), t("In"), t("Out"), t("Closing")],
-              rows.map((r) => [r.code, r.name, r.spec ?? "", r.unit, r.opening, r.in, r.out, r.closing]),
-            )
-          }
-        >
-          <Download /> {t("Export CSV")}
-        </Button>
+        <>
+          <Button variant="outline" size="sm" onClick={reload} disabled={refreshing}>
+            <RefreshCw /> {t("Refresh")}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={rows.length === 0 || refreshing}
+            onClick={() => void exportCsv()}
+          >
+            <Download /> {t("Export CSV")}
+          </Button>
+        </>
       }
     >
       <div className="flex flex-wrap items-end gap-3 px-4">
@@ -89,7 +100,12 @@ export function MovementReport() {
         </TableHeader>
         <TableBody>
           {loading ? <LoadingRows columns={8} /> : null}
-          {!loading && rows.length === 0 ? <EmptyRow columns={8} text={t("No activity in this period.")} /> : null}
+          {!loading && rows.length === 0 ? (
+            <EmptyRow
+              columns={8}
+              text={t(failed ? "Something went wrong, please try again." : "No activity in this period.")}
+            />
+          ) : null}
           {!loading &&
             rows.map((row) => (
               <TableRow key={row.itemId}>

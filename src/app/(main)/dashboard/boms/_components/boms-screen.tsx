@@ -14,13 +14,13 @@ import { unwrapAs } from "@/lib/wms/action-client";
 import { BOM_STATUS_LABEL, type BomStatus } from "@/lib/wms/constants";
 import { formatDate } from "@/lib/wms/format";
 import type { BomListRow } from "@/lib/wms/types";
-import { useLoad } from "@/lib/wms/use-load";
 import { listBomsPageAction } from "@/server/actions/boms";
 
 import { PageCard, tableClass } from "../../_components/wms/page-card";
 import { SearchBox } from "../../_components/wms/search-box";
 import { BomStatusBadge } from "../../_components/wms/status-badges";
 import { EmptyRow, LoadingRows } from "../../_components/wms/table-states";
+import { useCachedLoad } from "../../_components/wms/use-cached-load";
 import { useCan } from "../../_components/wms/user-context";
 import { CreateBomDialog } from "./create-bom-dialog";
 
@@ -36,7 +36,9 @@ export function BomsScreen() {
   const [pageSize, setPageSize] = useState(10);
   const [creating, setCreating] = useState(false);
 
-  const { data, loading } = useLoad(
+  const { data, loading, failed } = useCachedLoad(
+    "boms",
+    "catalog",
     () =>
       unwrapAs<BomListResult>(
         listBomsPageAction({
@@ -57,8 +59,8 @@ export function BomsScreen() {
   const pages = Array.from({ length: Math.min(5, pageCount) }, (_, index) => pageStart + index);
 
   useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
+    if (data && page > pageCount) setPage(pageCount);
+  }, [data, page, pageCount]);
 
   return (
     <>
@@ -126,7 +128,9 @@ export function BomsScreen() {
           </TableHeader>
           <TableBody>
             {loading ? <LoadingRows columns={8} /> : null}
-            {!loading && rows.length === 0 ? <EmptyRow columns={8} text={t("No BOMs yet.")} /> : null}
+            {!loading && rows.length === 0 ? (
+              <EmptyRow columns={8} text={t(failed ? "Something went wrong, please try again." : "No BOMs yet.")} />
+            ) : null}
             {!loading &&
               rows.map((bom) => (
                 <TableRow key={bom._id}>

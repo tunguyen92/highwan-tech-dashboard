@@ -16,13 +16,13 @@ import { unwrapAs } from "@/lib/wms/action-client";
 import { downloadCsv } from "@/lib/wms/csv";
 import { formatQty } from "@/lib/wms/format";
 import type { StockRow } from "@/lib/wms/types";
-import { useLoad } from "@/lib/wms/use-load";
 import { currentStockAction, currentStockPageAction } from "@/server/actions/reports";
 
 import { PageCard, tableClass } from "../../_components/wms/page-card";
 import { SearchBox } from "../../_components/wms/search-box";
 import { successBadgeClassName } from "../../_components/wms/status-badges";
 import { EmptyRow, LoadingRows } from "../../_components/wms/table-states";
+import { useCachedLoad } from "../../_components/wms/use-cached-load";
 import { StockCardSheet } from "./stock-card-sheet";
 
 type TypeFilter = "ALL" | "MATERIAL" | "SEMI" | "PRODUCT";
@@ -44,7 +44,9 @@ export function StockScreen() {
   const [pageSize, setPageSize] = useState(10);
   const [cardItem, setCardItem] = useState<StockRow | null>(null);
 
-  const { data, loading } = useLoad(
+  const { data, loading, failed } = useCachedLoad(
+    "stock",
+    "warehouse",
     () =>
       unwrapAs<StockListResult>(
         currentStockPageAction({
@@ -67,8 +69,8 @@ export function StockScreen() {
   const pages = Array.from({ length: Math.min(5, pageCount) }, (_, index) => pageStart + index);
 
   useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
+    if (data && page > pageCount) setPage(pageCount);
+  }, [data, page, pageCount]);
 
   async function exportCsv() {
     const allRows = await unwrapAs<StockRow[]>(
@@ -159,7 +161,9 @@ export function StockScreen() {
           </TableHeader>
           <TableBody>
             {loading ? <LoadingRows columns={9} /> : null}
-            {!loading && rows.length === 0 ? <EmptyRow columns={9} text={t("No items yet.")} /> : null}
+            {!loading && rows.length === 0 ? (
+              <EmptyRow columns={9} text={t(failed ? "Something went wrong, please try again." : "No items yet.")} />
+            ) : null}
             {!loading &&
               rows.map((row) => (
                 <TableRow key={row.itemId}>

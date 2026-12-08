@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { CircleUser, EllipsisVertical, LogOut } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -27,10 +28,12 @@ export function NavUser() {
   const t = useT();
   const user = useWmsUser();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { isMobile } = useSidebar();
 
   async function logout() {
     await logoutAction();
+    queryClient.clear();
     router.push("/login");
     router.refresh();
   }

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import Decimal from "decimal.js";
 import ExcelJS from "exceljs";
 import { ArrowLeft, ClipboardPaste, Download, Plus, Printer, Save, Trash2, ZoomIn, ZoomOut } from "lucide-react";
@@ -21,7 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n/provider";
-import { unwrapAs } from "@/lib/wms/action-client";
+import { invalidateWmsAfter, unwrapAs } from "@/lib/wms/action-client";
 import {
   isQuantityValidForUnit,
   VOUCHER_REMARK_UNIT,
@@ -69,6 +70,7 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
   const direction = "OUT";
   const t = useT();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const canWrite = useCan("voucher:write");
   const canConfirm = useCan("voucher:confirm");
   const { items, loading: itemsLoading } = useItems();
@@ -264,18 +266,21 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
     }
 
     const result = await unwrapAs<{ id: string }>(
-      saveDraftAction(currentId, {
-        type: values.type,
-        voucherDate: ymdToDate(values.date).toISOString(),
-        documentNumber: values.documentNumber.trim() || undefined,
-        lines: filled.map((line) => ({
-          itemId: line.itemId,
-          quantity: line.quantity,
-          remarkQuantity: line.remarkQuantity.trim() || undefined,
-          remarkUnit: line.remarkQuantity.trim() ? line.remarkUnit : undefined,
-          note: line.note.trim() || undefined,
-        })),
-      }),
+      invalidateWmsAfter(
+        saveDraftAction(currentId, {
+          type: values.type,
+          voucherDate: ymdToDate(values.date).toISOString(),
+          documentNumber: values.documentNumber.trim() || undefined,
+          lines: filled.map((line) => ({
+            itemId: line.itemId,
+            quantity: line.quantity,
+            remarkQuantity: line.remarkQuantity.trim() || undefined,
+            remarkUnit: line.remarkQuantity.trim() ? line.remarkUnit : undefined,
+            note: line.note.trim() || undefined,
+          })),
+        }),
+        queryClient,
+      ),
     );
     if (!result) return null;
 
@@ -304,7 +309,9 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
           setConfirmOpen(false);
           return;
         }
-        const result = await unwrapAs<{ id: string; voucherNo: string }>(confirmVoucherAction(id));
+        const result = await unwrapAs<{ id: string; voucherNo: string }>(
+          invalidateWmsAfter(confirmVoucherAction(id), queryClient),
+        );
         setConfirmOpen(false);
         if (result) {
           toast.success(t("Voucher {voucherNo} confirmed. Stock has been updated.", { voucherNo: result.voucherNo }));

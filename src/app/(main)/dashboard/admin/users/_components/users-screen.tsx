@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal, Plus, Search } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +21,6 @@ import { unwrapAs } from "@/lib/wms/action-client";
 import { ROLE, ROLE_LABEL, type Role } from "@/lib/wms/constants";
 import { formatDateTime } from "@/lib/wms/format";
 import type { UserDTO } from "@/lib/wms/types";
-import { useLoad } from "@/lib/wms/use-load";
 import { listUsersAction } from "@/server/actions/users";
 
 import { PageCard, tableClass } from "../../../_components/wms/page-card";
@@ -34,11 +34,31 @@ export function UsersScreen() {
   const t = useT();
   const me = useWmsUser();
   const canManage = useCan("user:manage");
+  const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<DialogState>(null);
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<Role | "ALL">("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "LOCKED">("ALL");
-  const { data, loading, reload } = useLoad(() => unwrapAs<UserDTO[]>(listUsersAction()), []);
+  const queryKey = ["admin-users", me.id];
+  const {
+    data,
+    isPending: loading,
+    isError,
+  } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const users = await unwrapAs<UserDTO[]>(listUsersAction());
+      if (users === null) throw new Error("Failed to load users");
+      return users;
+    },
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+  });
+  async function reload() {
+    await queryClient.cancelQueries({ queryKey });
+    await queryClient.invalidateQueries({ queryKey });
+  }
   const rows = data ?? [];
   const normalizedQuery = query.trim().toLowerCase();
   const filteredRows = rows.filter((user) => {
@@ -125,7 +145,10 @@ export function UsersScreen() {
           </TableHeader>
           <TableBody>
             {loading ? <LoadingRows columns={6} /> : null}
-            {!loading && rows.length === 0 ? <EmptyRow columns={6} /> : null}
+            {!loading && isError && !data ? (
+              <EmptyRow columns={6} text={t("Something went wrong, please try again.")} />
+            ) : null}
+            {!loading && (!isError || data) && rows.length === 0 ? <EmptyRow columns={6} /> : null}
             {!loading && rows.length > 0 && filteredRows.length === 0 ? (
               <EmptyRow columns={6} text={t("No matching users.")} />
             ) : null}
@@ -180,7 +203,7 @@ export function UsersScreen() {
           onClose={() => setDialog(null)}
           onSaved={() => {
             setDialog(null);
-            reload();
+            void reload();
           }}
         />
       ) : null}
@@ -191,12 +214,20 @@ export function UsersScreen() {
           onClose={() => setDialog(null)}
           onSaved={() => {
             setDialog(null);
-            reload();
+            void reload();
           }}
         />
       ) : null}
       {canManage && dialog?.kind === "reset" ? (
-        <ResetPasswordDialog key={dialog.user._id} user={dialog.user} onClose={() => setDialog(null)} />
+        <ResetPasswordDialog
+          key={dialog.user._id}
+          user={dialog.user}
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            void reload();
+          }}
+        />
       ) : null}
     </>
   );

@@ -21,7 +21,6 @@ import {
 } from "@/lib/wms/constants";
 import { formatDate } from "@/lib/wms/format";
 import type { VoucherListRow } from "@/lib/wms/types";
-import { useLoad } from "@/lib/wms/use-load";
 import { listVouchersAction } from "@/server/actions/vouchers";
 
 import { PageCard, tableClass } from "../../_components/wms/page-card";
@@ -29,6 +28,7 @@ import { PaginationBar } from "../../_components/wms/pagination-bar";
 import { SearchBox } from "../../_components/wms/search-box";
 import { VoucherStatusBadge } from "../../_components/wms/status-badges";
 import { EmptyRow, LoadingRows } from "../../_components/wms/table-states";
+import { useCachedLoad } from "../../_components/wms/use-cached-load";
 import { useCan } from "../../_components/wms/user-context";
 import { VoucherSheet } from "./voucher-sheet";
 
@@ -56,7 +56,9 @@ export function VouchersScreen({ direction }: { direction: "IN" | "OUT" }) {
   const [page, setPage] = useState(1);
   const [sheet, setSheet] = useState<{ id: string | null } | null>(null);
 
-  const { data, loading, reload } = useLoad(
+  const { data, loading, failed, reload } = useCachedLoad(
+    "vouchers",
+    "warehouse",
     () =>
       unwrapAs<ListResult>(
         listVouchersAction({
@@ -183,7 +185,9 @@ export function VouchersScreen({ direction }: { direction: "IN" | "OUT" }) {
           </TableHeader>
           <TableBody>
             {loading ? <LoadingRows columns={5} /> : null}
-            {!loading && rows.length === 0 ? <EmptyRow columns={5} text={t("No vouchers yet.")} /> : null}
+            {!loading && rows.length === 0 ? (
+              <EmptyRow columns={5} text={t(failed ? "Something went wrong, please try again." : "No vouchers yet.")} />
+            ) : null}
             {!loading &&
               rows.map((row) => (
                 <TableRow key={row._id}>

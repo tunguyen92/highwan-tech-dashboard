@@ -3,6 +3,7 @@
 import { useRef } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -23,7 +24,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n/provider";
-import { unwrapAs } from "@/lib/wms/action-client";
+import { invalidateWmsAfter, unwrapAs } from "@/lib/wms/action-client";
 import { ITEM_TYPE_LABEL, type ItemType, isQuantityValidForUnit, QTY_MAX_DECIMAL_PLACES } from "@/lib/wms/constants";
 import { formatPrice, parsePriceInput } from "@/lib/wms/format";
 import type { ItemDTO } from "@/lib/wms/types";
@@ -81,6 +82,7 @@ export function ItemFormDialog({
   onSaved: () => void;
 }) {
   const t = useT();
+  const queryClient = useQueryClient();
   const canManagePrice = useCan("item:price:read");
   const priceInputRef = useRef<HTMLInputElement>(null);
   const form = useForm<ItemFormValues>({
@@ -120,7 +122,9 @@ export function ItemFormDialog({
       note: blankToUndefined(values.note),
     };
 
-    const result = await unwrapAs<unknown>(item ? updateItemAction(item._id, payload) : createItemAction(payload));
+    const result = await unwrapAs<unknown>(
+      invalidateWmsAfter<unknown>(item ? updateItemAction(item._id, payload) : createItemAction(payload), queryClient),
+    );
     if (result !== null) {
       toast.success(item ? t("Item saved.") : t("Item added."));
       onSaved();

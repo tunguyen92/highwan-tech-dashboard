@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { loginAction } from "@/server/actions/auth";
 export function LoginForm() {
   const t = useT();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,6 +29,7 @@ export function LoginForm() {
     setBusy(true);
     const result = await unwrapAs<{ role: Role }>(loginAction({ username, password }));
     if (result) {
+      queryClient.clear();
       toast.success(t("Signed in."));
       router.replace(
         result.role === ROLE.ADMIN || result.role === ROLE.MANAGER

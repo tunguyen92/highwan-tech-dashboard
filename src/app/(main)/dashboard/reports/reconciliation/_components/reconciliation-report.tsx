@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Download } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 
 import { CalendarDatePicker } from "@/components/calendar-date-picker";
 import { Badge } from "@/components/ui/badge";
@@ -15,13 +15,13 @@ import { unwrapAs } from "@/lib/wms/action-client";
 import { downloadCsv } from "@/lib/wms/csv";
 import { currentPeriod, formatQty } from "@/lib/wms/format";
 import type { ReconResult } from "@/lib/wms/types";
-import { useLoad } from "@/lib/wms/use-load";
 import { reconciliationAction } from "@/server/actions/reports";
 
 import { PageCard, tableClass } from "../../../_components/wms/page-card";
 import { QtyInput } from "../../../_components/wms/qty-input";
 import { ReconStatusBadge } from "../../../_components/wms/status-badges";
 import { EmptyRow, LoadingRows } from "../../../_components/wms/table-states";
+import { useCachedLoad } from "../../../_components/wms/use-cached-load";
 
 const STATUS_TEXT = {
   OVER: "Over norm",
@@ -36,7 +36,9 @@ export function ReconciliationReport() {
   const [tolerance, setTolerance] = useState("2");
   const [onlyAbnormal, setOnlyAbnormal] = useState(false);
 
-  const { data, loading } = useLoad(
+  const { data, loading, failed, refreshing, reload, fetchFresh } = useCachedLoad(
+    "reconciliation-report",
+    "report",
     () =>
       unwrapAs<ReconResult>(
         reconciliationAction({
@@ -51,47 +53,56 @@ export function ReconciliationReport() {
   const skipped = data?.skipped ?? [];
   const over = rows.filter((r) => r.status === "OVER" || r.status === "NO_NORM").length;
 
+  async function exportCsv() {
+    const fresh = await fetchFresh();
+    if (!fresh) return;
+    downloadCsv(
+      `doi-chieu-dinh-muc_${period}.csv`,
+      [
+        t("Code"),
+        t("Name"),
+        t("Spec"),
+        t("UoM"),
+        t("Per BOM"),
+        t("Max allowed"),
+        t("Actually issued"),
+        t("Difference"),
+        t("% difference"),
+        t("Status"),
+      ],
+      fresh.rows.map((r) => [
+        r.code,
+        r.name,
+        r.spec ?? "",
+        r.unit,
+        r.norm,
+        r.allowed,
+        r.actual,
+        r.diff,
+        r.diffPercent,
+        t(STATUS_TEXT[r.status]),
+      ]),
+    );
+  }
+
   return (
     <PageCard
       title={t("Monthly BOM reconciliation")}
       description={t("Compares direct BOM consumption with products received from production, using the active BOMs.")}
       actions={
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={rows.length === 0}
-          onClick={() =>
-            downloadCsv(
-              `doi-chieu-dinh-muc_${period}.csv`,
-              [
-                t("Code"),
-                t("Name"),
-                t("Spec"),
-                t("UoM"),
-                t("Per BOM"),
-                t("Max allowed"),
-                t("Actually issued"),
-                t("Difference"),
-                t("% difference"),
-                t("Status"),
-              ],
-              rows.map((r) => [
-                r.code,
-                r.name,
-                r.spec ?? "",
-                r.unit,
-                r.norm,
-                r.allowed,
-                r.actual,
-                r.diff,
-                r.diffPercent,
-                t(STATUS_TEXT[r.status]),
-              ]),
-            )
-          }
-        >
-          <Download /> {t("Export CSV")}
-        </Button>
+        <>
+          <Button variant="outline" size="sm" onClick={reload} disabled={refreshing}>
+            <RefreshCw /> {t("Refresh")}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={rows.length === 0 || refreshing}
+            onClick={() => void exportCsv()}
+          >
+            <Download /> {t("Export CSV")}
+          </Button>
+        </>
       }
     >
       <div className="flex flex-wrap items-end gap-3 px-4">
@@ -141,7 +152,12 @@ export function ReconciliationReport() {
         </TableHeader>
         <TableBody>
           {loading ? <LoadingRows columns={10} /> : null}
-          {!loading && rows.length === 0 ? <EmptyRow columns={10} text={t("No data for this month.")} /> : null}
+          {!loading && rows.length === 0 ? (
+            <EmptyRow
+              columns={10}
+              text={t(failed ? "Something went wrong, please try again." : "No data for this month.")}
+            />
+          ) : null}
           {!loading &&
             rows.map((row) => (
               <TableRow key={row.itemId}>

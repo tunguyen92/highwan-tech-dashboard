@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import Decimal from "decimal.js";
 import { ArrowLeft, CopyPlus, Rocket, Save, Trash2 } from "lucide-react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
@@ -16,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n/provider";
-import { unwrap, unwrapAs } from "@/lib/wms/action-client";
+import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
 import { isQuantityValidForUnit } from "@/lib/wms/constants";
 import { formatDate } from "@/lib/wms/format";
 import type { BomDTO } from "@/lib/wms/types";
@@ -60,6 +61,7 @@ type BomEditorFormValues = z.infer<typeof bomEditorSchema>;
 export function BomEditor({ bomId }: { bomId: string }) {
   const t = useT();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const canWrite = useCan("bom:write");
   const canActivate = useCan("bom:activate");
   const { items } = useItems();
@@ -168,14 +170,17 @@ export function BomEditor({ bomId }: { bomId: string }) {
       }
 
       const result = await unwrap(
-        updateBomDraftAction(
-          bomId,
-          filled.map((line) => ({
-            itemId: line.itemId,
-            quantity: line.quantity,
-            scrapPercent: Number(line.scrapPercent || "0"),
-            note: line.note.trim() === "" ? undefined : line.note.trim(),
-          })),
+        invalidateWmsAfter(
+          updateBomDraftAction(
+            bomId,
+            filled.map((line) => ({
+              itemId: line.itemId,
+              quantity: line.quantity,
+              scrapPercent: Number(line.scrapPercent || "0"),
+              note: line.note.trim() === "" ? undefined : line.note.trim(),
+            })),
+          ),
+          queryClient,
         ),
       );
       if (!result) return;
@@ -188,7 +193,7 @@ export function BomEditor({ bomId }: { bomId: string }) {
 
   async function activate() {
     if (dirty && !(await save())) return;
-    const result = await unwrap(activateBomAction(bomId));
+    const result = await unwrap(invalidateWmsAfter(activateBomAction(bomId), queryClient));
     if (result) {
       toast.success(t("BOM activated. The previous version is now superseded."));
       setConfirm(null);
@@ -197,7 +202,7 @@ export function BomEditor({ bomId }: { bomId: string }) {
   }
 
   async function remove() {
-    const result = await unwrap(deleteBomDraftAction(bomId));
+    const result = await unwrap(invalidateWmsAfter(deleteBomDraftAction(bomId), queryClient));
     if (result) {
       toast.success(t("Draft deleted."));
       router.push("/dashboard/boms");
@@ -205,7 +210,7 @@ export function BomEditor({ bomId }: { bomId: string }) {
   }
 
   async function clone() {
-    const result = await unwrapAs<{ id: string }>(cloneBomAction(bomId));
+    const result = await unwrapAs<{ id: string }>(invalidateWmsAfter(cloneBomAction(bomId), queryClient));
     if (result) {
       toast.success(t("A new draft was created from this BOM."));
       setConfirm(null);

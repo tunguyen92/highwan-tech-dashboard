@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Download } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import { CalendarDatePicker } from "@/components/calendar-date-picker";
@@ -16,11 +16,11 @@ import { unwrap, unwrapAs } from "@/lib/wms/action-client";
 import { SALE_PRODUCTION_LINES, type SaleProductionLine } from "@/lib/wms/constants";
 import { firstDayOfMonthYmd, formatDate, formatPrice, formatQty, todayYmd } from "@/lib/wms/format";
 import type { SaleAmountReport as SaleAmountReportData } from "@/lib/wms/types";
-import { useLoad } from "@/lib/wms/use-load";
 import { saleAmountAction, saleAmountExportAction } from "@/server/actions/reports";
 
 import { PageCard, tableClass } from "../../../_components/wms/page-card";
 import { EmptyRow, LoadingRows } from "../../../_components/wms/table-states";
+import { useCachedLoad } from "../../../_components/wms/use-cached-load";
 import { downloadSaleAmountExcel } from "./sale-amount-excel";
 
 export function SaleAmountReport() {
@@ -30,7 +30,9 @@ export function SaleAmountReport() {
   const [productionLine, setProductionLine] = useState<SaleProductionLine>("BIDET");
   const [exporting, setExporting] = useState(false);
 
-  const { data, loading, reload } = useLoad(
+  const { data, loading, refreshing, reload } = useCachedLoad(
+    "sale-amount-report",
+    "report",
     () => unwrap(saleAmountAction({ from, to, productionLine })),
     [from, to, productionLine],
   );
@@ -58,10 +60,15 @@ export function SaleAmountReport() {
       title={t("Sale Amount")}
       description={t("Confirmed sale vouchers grouped by production line and delivery date.")}
       actions={
-        <Button type="button" variant="outline" disabled={exporting} onClick={() => void exportExcel()}>
-          {exporting ? <Spinner data-icon="inline-start" /> : <Download data-icon="inline-start" />}
-          {t("Download Excel")}
-        </Button>
+        <>
+          <Button variant="outline" size="sm" onClick={reload} disabled={refreshing}>
+            <RefreshCw /> {t("Refresh")}
+          </Button>
+          <Button type="button" variant="outline" disabled={exporting} onClick={() => void exportExcel()}>
+            {exporting ? <Spinner data-icon="inline-start" /> : <Download data-icon="inline-start" />}
+            {t("Download Excel")}
+          </Button>
+        </>
       }
     >
       <div className="flex flex-wrap items-end gap-3 px-4">

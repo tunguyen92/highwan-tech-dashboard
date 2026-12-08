@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Plus, Save, Trash2 } from "lucide-react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -17,7 +18,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n/provider";
-import { unwrap, unwrapAs } from "@/lib/wms/action-client";
+import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
 import {
   isQuantityValidForUnit,
   VOUCHER_RULES,
@@ -61,6 +62,7 @@ type GoodsReceiptFormValues = z.infer<typeof goodsReceiptFormSchema>;
 export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) {
   const t = useT();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const canWrite = useCan("voucher:write");
   const canConfirm = useCan("voucher:confirm");
   const canCancel = useCan("voucher:cancel");
@@ -144,14 +146,17 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
 
     const validLines = filledLines.filter((line): line is typeof line & { itemId: string } => Boolean(line.itemId));
     const result = await unwrapAs<{ id: string }>(
-      saveDraftAction(currentId, {
-        type: values.type,
-        voucherDate: ymdToDate(values.date).toISOString(),
-        lines: validLines.map((line) => ({
-          itemId: line.itemId,
-          quantity: line.quantity,
-        })),
-      }),
+      invalidateWmsAfter(
+        saveDraftAction(currentId, {
+          type: values.type,
+          voucherDate: ymdToDate(values.date).toISOString(),
+          lines: validLines.map((line) => ({
+            itemId: line.itemId,
+            quantity: line.quantity,
+          })),
+        }),
+        queryClient,
+      ),
     );
     if (!result) return null;
 
@@ -180,7 +185,9 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
           setConfirmOpen(false);
           return;
         }
-        const result = await unwrapAs<{ id: string; voucherNo: string }>(confirmVoucherAction(id));
+        const result = await unwrapAs<{ id: string; voucherNo: string }>(
+          invalidateWmsAfter(confirmVoucherAction(id), queryClient),
+        );
         setConfirmOpen(false);
         if (result) {
           toast.success(t("Voucher {voucherNo} confirmed. Stock has been updated.", { voucherNo: result.voucherNo }));
@@ -196,7 +203,7 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
 
   async function handleCancel(reason: string) {
     if (!currentId) return;
-    const result = await unwrap(cancelVoucherAction(currentId, reason));
+    const result = await unwrap(invalidateWmsAfter(cancelVoucherAction(currentId, reason), queryClient));
     if (result !== null) {
       setDialog(null);
       toast.success(t("Voucher cancelled. Stock was restored with reversal transactions."));
@@ -206,7 +213,7 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
 
   async function handleDelete() {
     if (!currentId) return;
-    const result = await unwrap(deleteDraftAction(currentId));
+    const result = await unwrap(invalidateWmsAfter(deleteDraftAction(currentId), queryClient));
     if (result !== null) {
       toast.success(t("Draft voucher deleted."));
       router.push(listUrl);

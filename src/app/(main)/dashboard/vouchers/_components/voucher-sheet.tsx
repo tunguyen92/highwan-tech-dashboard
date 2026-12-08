@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import Decimal from "decimal.js";
 import { CircleCheck, Save, Trash2 } from "lucide-react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
@@ -13,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/i18n/provider";
-import { unwrap, unwrapAs } from "@/lib/wms/action-client";
+import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
 import {
   isQuantityValidForUnit,
   VOUCHER_REMARK_UNIT,
@@ -74,6 +75,7 @@ export function VoucherSheet({
   onChanged: () => void;
 }) {
   const t = useT();
+  const queryClient = useQueryClient();
   const canWrite = useCan("voucher:write");
   const canConfirm = useCan("voucher:confirm");
   const canCancel = useCan("voucher:cancel");
@@ -213,19 +215,22 @@ export function VoucherSheet({
       return null;
     }
     const result = await unwrapAs<{ id: string }>(
-      saveDraftAction(currentId, {
-        type: values.type,
-        voucherDate: ymdToDate(values.date).toISOString(),
-        documentNumber: values.documentNumber.trim() || undefined,
-        note: values.note.trim() === "" ? undefined : values.note.trim(),
-        lines: filled.map((line) => ({
-          itemId: line.itemId!,
-          quantity: line.quantity,
-          remarkQuantity: line.remarkQuantity.trim() || undefined,
-          remarkUnit: line.remarkQuantity.trim() ? line.remarkUnit : undefined,
-          note: line.note.trim() === "" ? undefined : line.note.trim(),
-        })),
-      }),
+      invalidateWmsAfter(
+        saveDraftAction(currentId, {
+          type: values.type,
+          voucherDate: ymdToDate(values.date).toISOString(),
+          documentNumber: values.documentNumber.trim() || undefined,
+          note: values.note.trim() === "" ? undefined : values.note.trim(),
+          lines: filled.map((line) => ({
+            itemId: line.itemId!,
+            quantity: line.quantity,
+            remarkQuantity: line.remarkQuantity.trim() || undefined,
+            remarkUnit: line.remarkQuantity.trim() ? line.remarkUnit : undefined,
+            note: line.note.trim() === "" ? undefined : line.note.trim(),
+          })),
+        }),
+        queryClient,
+      ),
     );
     if (!result) return null;
     setCurrentId(result.id);
@@ -250,7 +255,9 @@ export function VoucherSheet({
           setDialog(null);
           return;
         }
-        const result = await unwrapAs<{ id: string; voucherNo: string }>(confirmVoucherAction(id));
+        const result = await unwrapAs<{ id: string; voucherNo: string }>(
+          invalidateWmsAfter(confirmVoucherAction(id), queryClient),
+        );
         setDialog(null);
         if (result) {
           toast.success(t("Voucher {voucherNo} confirmed. Stock has been updated.", { voucherNo: result.voucherNo }));
@@ -267,7 +274,7 @@ export function VoucherSheet({
 
   async function handleCancel(reason: string) {
     if (!currentId) return;
-    const result = await unwrap(cancelVoucherAction(currentId, reason));
+    const result = await unwrap(invalidateWmsAfter(cancelVoucherAction(currentId, reason), queryClient));
     if (result !== null) {
       setDialog(null);
       toast.success(t("Voucher cancelled. Stock was restored with reversal transactions."));
@@ -278,7 +285,7 @@ export function VoucherSheet({
 
   async function handleDelete() {
     if (!currentId) return;
-    const result = await unwrap(deleteDraftAction(currentId));
+    const result = await unwrap(invalidateWmsAfter(deleteDraftAction(currentId), queryClient));
     if (result !== null) {
       toast.success(t("Draft voucher deleted."));
       onChanged();

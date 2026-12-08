@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -21,11 +22,10 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n/provider";
-import { unwrap, unwrapAs } from "@/lib/wms/action-client";
+import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
 import type { ItemType } from "@/lib/wms/constants";
 import { formatPrice, formatQty } from "@/lib/wms/format";
 import type { ItemDTO } from "@/lib/wms/types";
-import { useLoad } from "@/lib/wms/use-load";
 import { listItemsPageAction, setItemActiveAction } from "@/server/actions/items";
 
 import { ConfirmDialog } from "../../_components/wms/confirm-dialogs";
@@ -33,6 +33,7 @@ import { PageCard, tableClass } from "../../_components/wms/page-card";
 import { SearchBox } from "../../_components/wms/search-box";
 import { ItemTypeBadge } from "../../_components/wms/status-badges";
 import { EmptyRow, LoadingRows } from "../../_components/wms/table-states";
+import { useCachedLoad } from "../../_components/wms/use-cached-load";
 import { useCan } from "../../_components/wms/user-context";
 import { ItemFormDialog } from "./item-form-dialog";
 import { WhereUsedDialog } from "./where-used-dialog";
@@ -42,6 +43,7 @@ type ItemListResult = { rows: ItemDTO[]; total: number; page: number; pageSize: 
 
 export function ItemsScreen() {
   const t = useT();
+  const queryClient = useQueryClient();
   const canWrite = useCan("item:write");
   const canReadPrice = useCan("item:price:read");
   const columnCount = canReadPrice ? 10 : 9;
@@ -54,7 +56,9 @@ export function ItemsScreen() {
   const [whereUsed, setWhereUsed] = useState<ItemDTO | null>(null);
   const [toggle, setToggle] = useState<ItemDTO | null>(null);
 
-  const { data, loading, reload } = useLoad(
+  const { data, loading, failed, reload } = useCachedLoad(
+    "items",
+    "catalog",
     () =>
       unwrapAs<ItemListResult>(
         listItemsPageAction({
@@ -76,8 +80,8 @@ export function ItemsScreen() {
   const pages = Array.from({ length: Math.min(5, pageCount) }, (_, index) => pageStart + index);
 
   useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
+    if (data && page > pageCount) setPage(pageCount);
+  }, [data, page, pageCount]);
 
   return (
     <>
@@ -152,7 +156,12 @@ export function ItemsScreen() {
           </TableHeader>
           <TableBody>
             {loading ? <LoadingRows columns={columnCount} /> : null}
-            {!loading && rows.length === 0 ? <EmptyRow columns={columnCount} text={t("No items.")} /> : null}
+            {!loading && rows.length === 0 ? (
+              <EmptyRow
+                columns={columnCount}
+                text={t(failed ? "Something went wrong, please try again." : "No items.")}
+              />
+            ) : null}
             {!loading &&
               rows.map((item) => (
                 <TableRow key={item._id} className={item.isActive ? "" : "opacity-60"}>
@@ -305,8 +314,12 @@ export function ItemsScreen() {
         confirmLabel={t("OK")}
         onConfirm={async () => {
           if (!toggle) return;
-          const result = await unwrap(setItemActiveAction(toggle._id, !toggle.isActive));
-          if (result !== null) {
+          const result = await unwrap(
+            invalidateWmsAfter(setItemActiveAction(toggle._id, !toggle.isActive), queryClient).then((response) =>
+              response.ok ? { ...response, data: true } : response,
+            ),
+          );
+          if (result) {
             toast.success(t("Updated."));
             setToggle(null);
             reload();

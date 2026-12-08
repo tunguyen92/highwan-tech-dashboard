@@ -20,7 +20,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/i18n/provider";
-import { unwrapAs } from "@/lib/wms/action-client";
+import { unwrap, unwrapAs } from "@/lib/wms/action-client";
 import { ROLE_LABEL, type Role } from "@/lib/wms/constants";
 import type { UserDTO } from "@/lib/wms/types";
 import { createUserAction, resetPasswordAction, updateUserAction } from "@/server/actions/users";
@@ -160,8 +160,10 @@ export function EditUserDialog({
   const { isSubmitting } = form.formState;
 
   async function submit(values: EditUserFormValues) {
-    const result = await unwrapAs<unknown>(updateUserAction(user._id, values));
-    if (result !== null) {
+    const result = await unwrap(
+      updateUserAction(user._id, values).then((response) => (response.ok ? { ...response, data: true } : response)),
+    );
+    if (result) {
       toast.success(t("Updated. The user will have to sign in again."));
       onSaved();
     }
@@ -222,7 +224,15 @@ export function EditUserDialog({
   );
 }
 
-export function ResetPasswordDialog({ user, onClose }: { user: UserDTO; onClose: () => void }) {
+export function ResetPasswordDialog({
+  user,
+  onClose,
+  onSaved,
+}: {
+  user: UserDTO;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const t = useT();
   const form = useForm<{ password: string }>({
     resolver: zodResolver(z.object({ password: z.string().min(8, "At least 8 characters.").max(72) })),
@@ -232,10 +242,14 @@ export function ResetPasswordDialog({ user, onClose }: { user: UserDTO; onClose:
   const { errors, isSubmitting, isValid } = form.formState;
 
   async function submit({ password }: { password: string }) {
-    const result = await unwrapAs<unknown>(resetPasswordAction(user._id, password));
-    if (result !== null) {
+    const result = await unwrap(
+      resetPasswordAction(user._id, password).then((response) =>
+        response.ok ? { ...response, data: true } : response,
+      ),
+    );
+    if (result) {
       toast.success(t("Password reset."));
-      onClose();
+      onSaved();
     }
   }
 

@@ -7,9 +7,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/i18n/provider";
 import { unwrapAs } from "@/lib/wms/action-client";
 import type { OverviewDTO } from "@/lib/wms/types";
-import { useLoad } from "@/lib/wms/use-load";
 import { overviewAction } from "@/server/actions/reports";
 
+import { useCachedLoad } from "../../_components/wms/use-cached-load";
 import { ActivityChart } from "./activity-chart";
 import { KpiStrip } from "./kpi-strip";
 import { LowStockCard } from "./low-stock-card";
@@ -18,7 +18,12 @@ import { ReconIssuesCard } from "./recon-issues-card";
 
 export function OverviewScreen() {
   const t = useT();
-  const { data, loading, reload } = useLoad(() => unwrapAs<OverviewDTO>(overviewAction()), []);
+  const { data, loading, refreshing, reload } = useCachedLoad(
+    "overview",
+    "warehouse",
+    () => unwrapAs<OverviewDTO>(overviewAction()),
+    [],
+  );
 
   return (
     <div className="@container/main flex flex-col gap-4 md:gap-6">
@@ -29,8 +34,8 @@ export function OverviewScreen() {
             {t("What needs attention today, and how the warehouse is moving this month.")}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={reload} disabled={loading}>
-          <RefreshCw className={loading ? "animate-spin" : undefined} /> {t("Refresh")}
+        <Button variant="outline" size="sm" onClick={reload} disabled={refreshing}>
+          <RefreshCw className={refreshing ? "animate-spin" : undefined} /> {t("Refresh")}
         </Button>
       </div>
 

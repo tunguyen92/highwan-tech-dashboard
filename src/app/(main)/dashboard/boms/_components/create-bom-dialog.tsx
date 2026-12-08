@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -19,7 +20,7 @@ import {
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n/provider";
-import { unwrapAs } from "@/lib/wms/action-client";
+import { invalidateWmsAfter, unwrapAs } from "@/lib/wms/action-client";
 import { createBomDraftAction } from "@/server/actions/boms";
 
 import { ItemPicker } from "../../_components/wms/item-picker";
@@ -32,6 +33,7 @@ type CreateBomFormValues = z.infer<typeof createBomFormSchema>;
 export function CreateBomDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useT();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { items, loading: itemsLoading } = useItems();
   const form = useForm<CreateBomFormValues>({
     resolver: zodResolver(createBomFormSchema),
@@ -41,7 +43,7 @@ export function CreateBomDialog({ open, onOpenChange }: { open: boolean; onOpenC
   const { isSubmitting, isValid } = form.formState;
 
   async function create({ itemId }: CreateBomFormValues) {
-    const result = await unwrapAs<{ id: string }>(createBomDraftAction(itemId, []));
+    const result = await unwrapAs<{ id: string }>(invalidateWmsAfter(createBomDraftAction(itemId, []), queryClient));
     if (result) {
       toast.success(t("Draft created. Now add the components."));
       onOpenChange(false);
