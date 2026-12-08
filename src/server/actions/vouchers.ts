@@ -6,6 +6,7 @@ import { run } from "@/server/lib/action";
 import { objectId, voucherDraftSchema, voucherFilterSchema } from "@/server/lib/schemas";
 import {
   createDraftVoucher,
+  createFollowupDraftVoucher,
   type DraftInput,
   deleteDraftVoucher,
   updateDraftVoucher,
@@ -72,6 +73,13 @@ export async function confirmVoucherAction(voucherId: unknown) {
   return run("voucher:confirm", async (user) => {
     const v = await confirmVoucher(objectId.parse(voucherId), user.id);
     return { id: String(v._id), voucherNo: v.voucherNo };
+  });
+}
+
+export async function createFollowupDraftAction(sourceVoucherId: unknown) {
+  return run("voucher:write", async (user) => {
+    const voucher = await createFollowupDraftVoucher(objectId.parse(sourceVoucherId), user.id);
+    return { id: String(voucher._id), type: voucher.type };
   });
 }
 

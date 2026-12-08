@@ -36,7 +36,7 @@ async function build(input: DraftInput) {
     const it = byId.get(String(l.itemId));
     if (!it) throw new Error(`ITEM_NOT_FOUND:${l.itemId}`);
     if (!it.isActive) throw new Error(`ITEM_INACTIVE:${it.code}`);
-    if (rule.direction === "IN" && !rule.allowed.includes(it.type)) {
+    if (!rule.allowed.includes(it.type)) {
       throw new Error(`ITEM_TYPE_NOT_ALLOWED:${it.code}`);
     }
     const qty = D(l.quantity);
@@ -88,6 +88,8 @@ export async function updateDraftVoucher(voucherId: string, input: DraftInput) {
   const unset: Record<string, string> = { productionRef: "" };
   if (!data.documentNumber) unset.documentNumber = "";
   if (!data.issueReason) unset.issueReason = "";
+  if (!data.batchNote) unset.batchNote = "";
+  if (!data.note) unset.note = "";
   const res = await Voucher.updateOne(
     { _id: voucherId, status: VOUCHER_STATUS.DRAFT },
     { $set: data, ...(Object.keys(unset).length ? { $unset: unset } : {}) },
@@ -98,4 +100,38 @@ export async function updateDraftVoucher(voucherId: string, input: DraftInput) {
 export async function deleteDraftVoucher(voucherId: string) {
   const res = await Voucher.deleteOne({ _id: voucherId, status: VOUCHER_STATUS.DRAFT });
   if (res.deletedCount === 0) throw new Error("VOUCHER_NOT_EDITABLE");
+}
+
+export async function createFollowupDraftVoucher(sourceVoucherId: string, userId: string) {
+  const source = await Voucher.findById(sourceVoucherId).lean();
+  if (!source || source.status !== VOUCHER_STATUS.CONFIRMED) throw new Error("VOUCHER_NOT_CONFIRMED");
+
+  const targetType: VoucherType | null =
+    source.type === "EXPORT_PROCESSING"
+      ? "PRODUCTION_RECEIPT"
+      : source.type === "PRODUCTION_RECEIPT"
+        ? "EXPORT_PRODUCT"
+        : null;
+  if (!targetType) throw new Error("VOUCHER_FOLLOW_UP_INVALID");
+
+  const sourceItems = await Item.find({ _id: { $in: source.lines.map((line) => line.itemId) } }).lean();
+  const itemById = new Map(sourceItems.map((item) => [String(item._id), item]));
+  const targetRule = VOUCHER_RULES[targetType];
+  const lines = source.lines.flatMap((line) => {
+    const item = itemById.get(String(line.itemId));
+    return item && targetRule.allowed.includes(item.type)
+      ? [{ itemId: String(line.itemId), quantity: line.quantity.toString() }]
+      : [];
+  });
+  if (lines.length === 0) throw new Error("VOUCHER_FOLLOW_UP_NO_ITEMS");
+
+  return createDraftVoucher(
+    {
+      type: targetType,
+      voucherDate: new Date(),
+      batchNote: source.batchNote ?? source.voucherNo ?? undefined,
+      lines,
+    },
+    userId,
+  );
 }

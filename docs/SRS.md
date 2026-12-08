@@ -123,8 +123,9 @@ Ký hiệu: _Quyền_ là quyền tối thiểu cần có (bảng ở mục 7).
 | FR-VCH-04 | Xác nhận (một transaction, mục 6.1): “chiếm” phiếu từ nháp sang xác nhận một cách nguyên tử, kiểm tra lại từng dòng, cấp số phiếu, cập nhật tồn, ghi giao dịch kho. Lỗi ở bất kỳ bước nào thì hoàn tác toàn bộ và phiếu giữ nguyên là nháp | voucher:confirm |
 | FR-VCH-05 | Số phiếu PN-YYYY-00001 (nhập) và PX-YYYY-00001 (xuất); năm tính theo ngày chứng từ giờ Việt Nam; bộ đếm tăng nguyên tử; chỉ cấp khi xác nhận để không hổng số do phiếu nháp                                                                |                 |
 | FR-VCH-06 | Hủy phiếu đã xác nhận (một transaction, mục 6.2): bắt buộc lý do; ghi giao dịch đảo theo _ngày hủy_; phiếu chuyển CANCELLED                                                                                                                | voucher:cancel  |
-| FR-VCH-07 | Phiếu “Nhập từ sản xuất” nhập thành phẩm hoặc bán thành phẩm vào kho và tiêu hao các thành phần trực tiếp theo BOM                                                                                                                           | voucher:write   |
-| FR-VCH-08 | Phiếu xuất giao đối tác và các phiếu xuất khác chỉ trừ đúng các mặt hàng trên phiếu, không tiêu hao BOM lần nữa                                                                                                                               | voucher:write   |
+| FR-VCH-07 | Phiếu “Nhập từ sản xuất” chỉ cộng thành phẩm hoặc bán thành phẩm thực tế hoàn thành vào kho; không tiêu hao BOM tự động                                                                                                                      | voucher:write   |
+| FR-VCH-08 | Phiếu “Xuất sản xuất” chỉ trừ các vật tư đã ghi trên phiếu; phiếu xuất bán chỉ trừ thành phẩm đã bán; BOM không được khai triển để trừ tồn trong các phiếu xuất                                                        | voucher:write   |
+| FR-VCH-08A | Từ phiếu “Xuất sản xuất” đã xác nhận, tạo được phiếu nháp “Nhập từ sản xuất”; từ phiếu “Nhập từ sản xuất” đã xác nhận, tạo được phiếu nháp “Xuất bán hàng”. Sao chép các dòng có loại hàng hợp lệ, số lượng và mã đợt; không tự xác nhận | voucher:write |
 | FR-VCH-09 | Liệt kê: lọc theo hướng, loại, trạng thái, kỳ, tiền tố số phiếu; sắp theo ngày giảm dần; phân trang (1–100/trang, mặc định giao diện 20)                                                                                                   | voucher:read    |
 | FR-VCH-10 | Trường “Mã đợt” (batchNote, tối đa 200 ký tự) tự do trên mọi phiếu                                                                                                                                                                         | voucher:write   |
 
@@ -136,8 +137,8 @@ _Bảng 3.5.1: loại phiếu và loại mã hàng được phép_
 | IMPORT_OTHER Nhập khác             | Nhập  | MATERIAL                   | PN-năm-seq   |
 | PRODUCTION_RECEIPT Nhập từ sản xuất | Nhập  | SEMI, PRODUCT              | SXYYYYMMDDhhmmss UTC |
 | EXPORT_PRODUCT Xuất giao đối tác   | Xuất  | PRODUCT                    | PX-năm-seq   |
-| EXPORT_PROCESSING Giao gia công    | Xuất  | MATERIAL, PRODUCT          | PX-năm-seq   |
-| EXPORT_OTHER Xuất khác             | Xuất  | MATERIAL, PRODUCT          | PX-năm-seq   |
+| EXPORT_PROCESSING Xuất sản xuất    | Xuất  | MATERIAL, SEMI, PRODUCT    | PX-năm-seq   |
+| EXPORT_OTHER Xuất khác             | Xuất  | MATERIAL, SEMI, PRODUCT    | PX-năm-seq   |
 
 ### 3.6 Tồn kho và sổ kho (STK)
 
@@ -318,7 +319,7 @@ Ví dụ: SA1 = 2×R1 + 0,5×W1 (hao hụt 10%); FG1 = 1×SA1 + 3×R1. Với 100
 
 1.  produced[p] = tổng signedQuantity dòng sản phẩm trên giao dịch PRODUCTION_RECEIPT trong kỳ cho từng thành phẩm (đã gồm giao dịch đảo).
 2.  Với mỗi thành phẩm có produced > 0: khai triển định mức ACTIVE hiện tại; cộng dồn norm và allowed theo nguyên liệu. Thành phẩm chưa có định mức ACTIVE bị _bỏ qua và liệt kê_ riêng (skipped), không làm hỏng báo cáo.
-3.  actual[m] = tổng của −signedQuantity các giao dịch PRODUCTION_RECEIPT trong kỳ.
+3.  actual[m] = tổng của −signedQuantity các giao dịch EXPORT_PROCESSING trong kỳ, cộng các dòng BOM tự động được sinh từ PRODUCTION_RECEIPT trong dữ liệu lịch sử.
 4.  Bỏ các mã có excludeFromReconciliation.
 5.  Với mỗi nguyên liệu: diff = actual − norm; diffPercent = diff / norm × 100 (rỗng nếu norm = 0). Trạng thái, theo thứ tự ưu tiên:
 

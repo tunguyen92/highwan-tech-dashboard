@@ -189,7 +189,7 @@ export function ReconciliationReport() {
         </li>
         <li>
           {t(
-            'Production receipts consume their direct BOM components. Sales and other issue vouchers do not consume BOM components again. Items marked "Not reconciled" are ignored.',
+            'Actual usage comes from production issue vouchers. Sales and other issue vouchers are not counted as production usage. Legacy automatic BOM entries are still included. Items marked "Not reconciled" are ignored.',
           )}
         </li>
         <li>

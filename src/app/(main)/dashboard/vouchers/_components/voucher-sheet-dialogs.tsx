@@ -32,10 +32,10 @@ export function VoucherSheetDialogs({
         description={
           direction === "OUT"
             ? t(
-                "Stock is deducted only for the issued items and issuing more than the stock is not allowed. Production receipts already consume their direct BOM. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
+                "Stock is deducted only for the issued items and issuing more than the stock is not allowed. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
               )
             : t(
-                "Stock is increased immediately. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
+                "Only the received items are added to stock; production receipts do not automatically consume BOM components. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
               )
         }
         confirmLabel={t("Confirm")}

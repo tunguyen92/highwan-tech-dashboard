@@ -52,7 +52,7 @@ export const VOUCHER_REMARK_UNIT = {
 export type VoucherRemarkUnit = (typeof VOUCHER_REMARK_UNIT)[keyof typeof VOUCHER_REMARK_UNIT];
 
 export const VOUCHER_ISSUE_REASONS = {
-  PROCESSING_DELIVERY: "Giao hàng gia công",
+  PROCESSING_DELIVERY: "Xuất sản xuất",
   SAMPLE: "Hàng mẫu",
   NOT_GOOD: "Hàng Not good",
   RETURN_NOT_GOOD: "Trả hàng Not good",
@@ -61,7 +61,7 @@ export const VOUCHER_ISSUE_REASONS = {
 export type VoucherIssueReason = keyof typeof VOUCHER_ISSUE_REASONS;
 export const DEFAULT_VOUCHER_ISSUE_REASON: VoucherIssueReason = "PROCESSING_DELIVERY";
 export const VOUCHER_ISSUE_REASON_LABEL: Record<VoucherIssueReason, string> = {
-  PROCESSING_DELIVERY: "Processing delivery",
+  PROCESSING_DELIVERY: "Production issue",
   SAMPLE: "Samples",
   NOT_GOOD: "Not good goods",
   RETURN_NOT_GOOD: "Return not good goods",
@@ -96,7 +96,7 @@ export const VOUCHER_TYPE_LABEL: Record<VoucherType, string> = {
   PRODUCTION_RECEIPT: "Receive from production",
   IMPORT_OTHER: "Other receipt",
   EXPORT_PRODUCT: "Sale issue",
-  EXPORT_PROCESSING: "Deliver for outsourcing",
+  EXPORT_PROCESSING: "Production issue",
   EXPORT_OTHER: "Other issue",
 } as const;
 
@@ -127,12 +127,12 @@ export const VOUCHER_RULES: Record<
   EXPORT_PRODUCT: { direction: "OUT", allowed: ["PRODUCT"], prefix: "PX" },
   EXPORT_PROCESSING: {
     direction: "OUT",
-    allowed: ["MATERIAL", "PRODUCT"],
+    allowed: ["MATERIAL", "SEMI", "PRODUCT"],
     prefix: "PX",
   },
   EXPORT_OTHER: {
     direction: "OUT",
-    allowed: ["MATERIAL", "PRODUCT"],
+    allowed: ["MATERIAL", "SEMI", "PRODUCT"],
     prefix: "PX",
   },
 };

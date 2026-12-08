@@ -132,12 +132,14 @@ Phiếu nhập/xuất tạo và sửa trong _ngăn kéo rộng_ (không sang tra
 
 1. Chọn loại “Nhập từ sản xuất”, nhập thành phẩm hoặc bán thành phẩm và số lượng hoàn thành.
 2. Hệ thống tự sinh số phiếu `SXYYYYMMDDhhmmss` theo thời gian UTC.
-3. Xác nhận phiếu sẽ cộng thành phẩm vào kho và trừ đúng một cấp thành phần trực tiếp trong BOM.
-4. Nếu thành phần là sản phẩm trung gian, chỉ trừ tồn thành phẩm trung gian; không khai triển BOM của nó lần nữa.
+3. Xác nhận phiếu chỉ cộng số lượng thành phẩm hoặc bán thành phẩm thực tế hoàn thành vào kho.
+4. Vật tư đã được trừ trước đó bằng phiếu “Xuất sản xuất”; phiếu nhập không tiêu hao lại BOM.
 
-### 6.3 Xuất giao đối tác
+### 6.3 Xuất sản xuất và xuất giao đối tác
 
-Chọn “Xuất giao đối tác”, nhập thành phẩm cần giao. Hệ thống chỉ trừ thành phẩm trên phiếu, không trừ BOM lần nữa vì BOM đã được tiêu hao lúc nhập sản xuất.
+Chọn “Xuất sản xuất”, nhập nguyên liệu, bán thành phẩm hoặc thành phẩm thực tế đưa vào sản xuất; BOM chỉ dùng để gợi ý, số lượng xuất thực tế do thủ kho xác nhận. Khi nhập sản phẩm hoàn thành, chỉ cộng tồn sản phẩm đó.
+
+Chọn “Xuất bán hàng”, nhập thành phẩm cần giao. Hệ thống chỉ trừ thành phẩm ghi trên phiếu, không khai triển hoặc trừ BOM lần nữa.
 
 ### 6.4 Hủy phiếu
 

@@ -34,6 +34,7 @@ import { useLoad } from "@/lib/wms/use-load";
 import {
   cancelVoucherAction,
   confirmVoucherAction,
+  createFollowupDraftAction,
   deleteDraftAction,
   getVoucherAction,
   saveDraftAction,
@@ -93,6 +94,7 @@ export function VoucherSheet({
   const [currentId, setCurrentId] = useState(voucherId);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [dialog, setDialog] = useState<VoucherSheetDialog>(null);
+  const [creatingFollowup, setCreatingFollowup] = useState(false);
   const form = useForm<VoucherSheetFormValues>({
     resolver: zodResolver(voucherSheetSchema),
     defaultValues: {
@@ -145,9 +147,7 @@ export function VoucherSheet({
   const editable = status === "DRAFT" && canWrite;
   const rule = VOUCHER_RULES[type];
   const itemById = new Map(items.map((item) => [item._id, item]));
-  const pickerItems = items.filter(
-    (item) => item.isStocked && (direction === "OUT" || rule.allowed.includes(item.type)),
-  );
+  const pickerItems = items.filter((item) => item.isStocked && rule.allowed.includes(item.type));
   const typesOfDirection = (Object.keys(VOUCHER_RULES) as VoucherType[]).filter(
     (type) => VOUCHER_RULES[type].direction === direction,
   );
@@ -164,12 +164,9 @@ export function VoucherSheet({
   function changeType(next: VoucherType) {
     const nextRule = VOUCHER_RULES[next];
     const currentLines = form.getValues("lines");
-    const kept =
-      nextRule.direction === "OUT"
-        ? currentLines
-        : currentLines.filter(
-            (line) => !line.itemId || nextRule.allowed.includes(itemById.get(line.itemId)?.type ?? "MATERIAL"),
-          );
+    const kept = currentLines.filter(
+      (line) => !line.itemId || nextRule.allowed.includes(itemById.get(line.itemId)?.type ?? "MATERIAL"),
+    );
     if (kept.length !== currentLines.length) {
       toast.info(t("Lines that do not fit the new voucher type were removed."));
       replace(kept);
@@ -300,6 +297,19 @@ export function VoucherSheet({
       onClose();
     }
   }
+
+  async function handleCreateProductionReceipt() {
+    if (!currentId || creatingFollowup) return;
+    setCreatingFollowup(true);
+    try {
+      const result = await unwrapAs<{ id: string }>(
+        invalidateWmsAfter(createFollowupDraftAction(currentId), queryClient),
+      );
+      if (result) router.push(`/dashboard/vouchers/import/new?id=${encodeURIComponent(result.id)}`);
+    } finally {
+      setCreatingFollowup(false);
+    }
+  }
   return (
     <>
       <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -384,6 +394,15 @@ export function VoucherSheet({
                   onClick={() => router.push(`/dashboard/vouchers/export/new?id=${encodeURIComponent(currentId)}`)}
                 >
                   {t("Preview")}
+                </Button>
+              ) : null}
+              {status === "CONFIRMED" && type === "EXPORT_PROCESSING" && canWrite ? (
+                <Button
+                  variant="secondary"
+                  disabled={busy || creatingFollowup}
+                  onClick={() => void handleCreateProductionReceipt()}
+                >
+                  {t("Create production receipt")}
                 </Button>
               ) : null}
               <Button variant="outline" onClick={onClose}>

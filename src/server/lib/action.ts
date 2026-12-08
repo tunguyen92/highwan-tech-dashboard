@@ -20,8 +20,10 @@ const MESSAGES: Record<string, string> = {
   INSUFFICIENT_STOCK_FOR_CANCEL:
     "Cannot cancel because there is not enough stock now (the goods were already issued). Cancel the related issue voucher first.",
   VOUCHER_NOT_DRAFT: "The voucher is no longer a draft.",
-  VOUCHER_NOT_CONFIRMED: "Only confirmed vouchers can be cancelled.",
+  VOUCHER_NOT_CONFIRMED: "Only confirmed vouchers can be processed.",
   VOUCHER_NOT_EDITABLE: "Only draft vouchers can be edited or deleted.",
+  VOUCHER_FOLLOW_UP_INVALID: "A follow-up draft cannot be created for this voucher type.",
+  VOUCHER_FOLLOW_UP_NO_ITEMS: "The confirmed voucher has no items allowed on the follow-up voucher.",
   VOUCHER_EMPTY: "The voucher has no lines.",
   VOUCHER_DUPLICATE_ITEM: "The voucher contains a duplicate item.",
   VOUCHER_TYPE_INVALID: "Invalid voucher type.",

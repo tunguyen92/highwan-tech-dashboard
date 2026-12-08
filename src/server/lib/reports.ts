@@ -152,7 +152,7 @@ export type ReconStatus = "OVER" | "NO_NORM" | "UNDER" | "OK";
 /**
  * Monthly norm reconciliation ("YYYY-MM", Vietnam time):
  * - Products received from production in the month x their direct ACTIVE BOM => theoretical requirement
- * - Compared with all actual component and material issues, net of cancellations
+ * - Compared with production issue vouchers, plus legacy automatic BOM entries, net of cancellations
  * * Items with excludeFromReconciliation are skipped.
  */
 export async function getMonthlyReconciliation(period: string, defaultTolerancePercent = 2, onlyAbnormal = false) {
@@ -185,7 +185,7 @@ export async function getMonthlyReconciliation(period: string, defaultToleranceP
       {
         $match: {
           period,
-          voucherType: "PRODUCTION_RECEIPT",
+          voucherType: { $in: ["EXPORT_PROCESSING", "PRODUCTION_RECEIPT"] },
           itemId: { $in: components.map((item) => item._id) },
         },
       },
@@ -198,7 +198,21 @@ export async function getMonthlyReconciliation(period: string, defaultToleranceP
         },
       },
       { $unwind: "$voucher" },
-      { $match: { $expr: { $gt: ["$lineNo", { $size: "$voucher.lines" }] } } },
+      {
+        $match: {
+          $expr: {
+            $or: [
+              { $eq: ["$voucherType", "EXPORT_PROCESSING"] },
+              {
+                $and: [
+                  { $eq: ["$voucherType", "PRODUCTION_RECEIPT"] },
+                  { $gt: ["$lineNo", { $size: "$voucher.lines" }] },
+                ],
+              },
+            ],
+          },
+        },
+      },
       { $group: { _id: "$itemId", qty: { $sum: { $multiply: ["$signedQuantity", -1] } } } },
     ]),
   ]);

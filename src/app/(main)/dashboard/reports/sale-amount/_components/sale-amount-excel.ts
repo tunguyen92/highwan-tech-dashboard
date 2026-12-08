@@ -63,7 +63,11 @@ export async function downloadSaleAmountExcel(
     ]);
     for (const row of [voucherHeader, dateHeader]) {
       row.font = { bold: true };
-      row.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+      row.alignment = {
+        vertical: "middle",
+        horizontal: "center",
+        wrapText: true,
+      };
     }
     worksheet.mergeCells(4, 1, 5, 1);
     worksheet.mergeCells(4, 2, 5, 2);
@@ -157,7 +161,7 @@ export async function downloadSaleAmountExcel(
         };
       }
       grandTotalRow.getCell(lastColumn).value = {
-        formula: `${subTotalCell.address}-${vatRow.getCell(lastColumn).address}`,
+        formula: `${subTotalCell.address}+${vatRow.getCell(lastColumn).address}`,
         result: Number(totals.grandTotal),
       };
       for (let row = subTotalRow.number; row <= worksheet.rowCount; row++) {

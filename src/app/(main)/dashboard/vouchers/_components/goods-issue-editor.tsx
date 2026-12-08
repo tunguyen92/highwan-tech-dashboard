@@ -7,71 +7,39 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import Decimal from "decimal.js";
-import { ArrowLeft, ClipboardPaste, Download, Plus, Printer, Save, Trash2, ZoomIn, ZoomOut } from "lucide-react";
-import { createPortal } from "react-dom";
+import { ArrowLeft, Save } from "lucide-react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
-import { z } from "zod";
 
-import { CalendarDatePicker } from "@/components/calendar-date-picker";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n/provider";
 import { invalidateWmsAfter, unwrapAs } from "@/lib/wms/action-client";
 import {
   DEFAULT_VOUCHER_ISSUE_REASON,
   isQuantityValidForUnit,
-  VOUCHER_ISSUE_REASON_LABEL,
-  VOUCHER_ISSUE_REASONS,
-  VOUCHER_REMARK_UNIT,
   VOUCHER_RULES,
-  VOUCHER_TYPE,
-  VOUCHER_TYPE_LABEL,
-  type VoucherIssueReason,
-  type VoucherRemarkUnit,
   type VoucherType,
 } from "@/lib/wms/constants";
-import { formatQty, todayYmd, toYmd, ymdToDate } from "@/lib/wms/format";
+import { todayYmd, toYmd, ymdToDate } from "@/lib/wms/format";
 import type { VoucherDTO } from "@/lib/wms/types";
 import { useLoad } from "@/lib/wms/use-load";
-import { confirmVoucherAction, getVoucherAction, saveDraftAction } from "@/server/actions/vouchers";
+import {
+  confirmVoucherAction,
+  createFollowupDraftAction,
+  getVoucherAction,
+  saveDraftAction,
+} from "@/server/actions/vouchers";
 
 import { ConfirmDialog } from "../../_components/wms/confirm-dialogs";
-import { ItemPicker } from "../../_components/wms/item-picker";
 import { type PastedRow, PasteLinesDialog } from "../../_components/wms/paste-lines-dialog";
-import { QtyInput } from "../../_components/wms/qty-input";
 import { VoucherStatusBadge } from "../../_components/wms/status-badges";
 import { useItems } from "../../_components/wms/use-items";
 import { useCan } from "../../_components/wms/user-context";
+import { GoodsIssueDetails } from "./goods-issue-details";
+import { GoodsIssuePreview } from "./goods-issue-preview";
+import { type VoucherDocumentFormValues, voucherDocumentFormSchema } from "./goods-issue-types";
 import { createVoucherIssueWorkbook } from "./voucher-issue-excel";
-import { formatVoucherRemark, getVoucherRemarkText, type VoucherDocumentLine, VoucherPaper } from "./voucher-paper";
-import { VoucherRemarkInput } from "./voucher-remark-input";
-
-const voucherTypeValues = Object.values(VOUCHER_TYPE) as [VoucherType, ...VoucherType[]];
-const remarkUnitValues = Object.values(VOUCHER_REMARK_UNIT) as [VoucherRemarkUnit, ...VoucherRemarkUnit[]];
-const issueReasonValues = Object.keys(VOUCHER_ISSUE_REASONS) as [VoucherIssueReason, ...VoucherIssueReason[]];
-const voucherDocumentFormSchema = z.object({
-  type: z.enum(voucherTypeValues),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  documentNumber: z.string().max(100),
-  issueReason: z.enum(issueReasonValues),
-  lines: z.array(
-    z.object({
-      key: z.number(),
-      itemId: z.string().nullable(),
-      quantity: z.string(),
-      remarkText: z.string().max(300),
-      remarkUnit: z.union([z.enum(remarkUnitValues), z.literal("")]),
-      note: z.string().max(300),
-    }),
-  ),
-});
-
-type VoucherDocumentFormValues = z.infer<typeof voucherDocumentFormSchema>;
+import { getVoucherRemarkText, type VoucherDocumentLine } from "./voucher-paper";
 
 export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
   const direction = "OUT";
@@ -82,20 +50,17 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
   const canConfirm = useCan("voucher:confirm");
   const { items, loading: itemsLoading } = useItems();
   const nextKey = useRef(1);
-  const previewContainerRef = useRef<HTMLDivElement>(null);
-  const [mounted, setMounted] = useState(false);
   const [currentId, setCurrentId] = useState(voucherId);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [creatingFollowup, setCreatingFollowup] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
-  const [previewFitZoom, setPreviewFitZoom] = useState(0.3);
-  const [previewZoomStep, setPreviewZoomStep] = useState(0);
-  const previewZoom = previewFitZoom * 1.2 ** previewZoomStep;
   const form = useForm<VoucherDocumentFormValues>({
     resolver: zodResolver(voucherDocumentFormSchema),
     defaultValues: {
       type: "EXPORT_PRODUCT",
       date: todayYmd(),
       documentNumber: "",
+      batchNote: "",
       issueReason: DEFAULT_VOUCHER_ISSUE_REASON,
       lines: [],
     },
@@ -108,46 +73,6 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
   const lines = useWatch({ control: form.control, name: "lines" }) ?? [];
   const { isSubmitting: busy } = form.formState;
   const { reset } = form;
-
-  useEffect(() => setMounted(true), []);
-
-  useEffect(() => {
-    const container = previewContainerRef.current;
-    const paper = container?.querySelector<HTMLElement>(".voucher-paper");
-    if (!container || !paper) return;
-
-    let frame = 0;
-    const updateFitZoom = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const zoom = Number.parseFloat(getComputedStyle(paper).zoom) || 1;
-        const paperRect = paper.getBoundingClientRect();
-        const containerStyle = getComputedStyle(container);
-        const horizontalPadding =
-          (Number.parseFloat(containerStyle.paddingLeft) || 0) + (Number.parseFloat(containerStyle.paddingRight) || 0);
-        const verticalPadding =
-          (Number.parseFloat(containerStyle.paddingTop) || 0) + (Number.parseFloat(containerStyle.paddingBottom) || 0);
-        const availableWidth = container.clientWidth - horizontalPadding;
-        const availableHeight = container.clientHeight - verticalPadding;
-        if (paperRect.width <= 0 || paperRect.height <= 0 || availableWidth <= 0 || availableHeight <= 0) return;
-
-        const naturalWidth = paperRect.width / zoom;
-        const naturalHeight = paperRect.height / zoom;
-        const fitZoom = Math.min(1, (availableWidth * 0.98) / naturalWidth, (availableHeight * 0.98) / naturalHeight);
-        setPreviewFitZoom((current) => (Math.abs(current - fitZoom) > 0.001 ? fitZoom : current));
-      });
-    };
-
-    const observer = new ResizeObserver(updateFitZoom);
-    observer.observe(container);
-    observer.observe(paper);
-    updateFitZoom();
-
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-    };
-  }, []);
 
   const {
     data: loaded,
@@ -164,6 +89,7 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
       type: loaded.type,
       date: toYmd(loaded.voucherDate),
       documentNumber: loaded.documentNumber ?? "",
+      batchNote: loaded.batchNote ?? "",
       issueReason: loaded.issueReason ?? DEFAULT_VOUCHER_ISSUE_REASON,
       lines: loaded.lines.map((line) => ({
         key: nextKey.current++,
@@ -181,9 +107,7 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
   const types = (Object.keys(VOUCHER_RULES) as VoucherType[]).filter(
     (voucherType) => VOUCHER_RULES[voucherType].direction === direction,
   );
-  const pickerItems = items.filter(
-    (item) => item.isStocked && (direction === "OUT" || rule.allowed.includes(item.type)),
-  );
+  const pickerItems = items.filter((item) => item.isStocked && rule.allowed.includes(item.type));
   const status = loaded?.direction === direction ? loaded.status : "DRAFT";
   const editable = canWrite && status === "DRAFT" && (!currentId || loaded?.direction === direction);
   const paperLines = lines.map((line) => ({
@@ -236,12 +160,9 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
   function changeType(next: VoucherType) {
     const nextRule = VOUCHER_RULES[next];
     const current = form.getValues("lines");
-    const kept =
-      nextRule.direction === "OUT"
-        ? current
-        : current.filter(
-            (line) => !line.itemId || nextRule.allowed.includes(itemById.get(line.itemId)?.type ?? "MATERIAL"),
-          );
+    const kept = current.filter(
+      (line) => !line.itemId || nextRule.allowed.includes(itemById.get(line.itemId)?.type ?? "MATERIAL"),
+    );
     if (kept.length !== current.length) {
       toast.info(t("Lines that do not fit the new voucher type were removed."));
       replace(kept);
@@ -273,6 +194,7 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
           type: values.type,
           voucherDate: ymdToDate(values.date).toISOString(),
           documentNumber: values.documentNumber.trim() || undefined,
+          batchNote: values.batchNote.trim() || undefined,
           issueReason: values.issueReason,
           lines: filled.map((line) => ({
             itemId: line.itemId,
@@ -312,6 +234,7 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
           setConfirmOpen(false);
           return;
         }
+
         const result = await unwrapAs<{ id: string; voucherNo: string }>(
           invalidateWmsAfter(confirmVoucherAction(id), queryClient),
         );
@@ -326,6 +249,19 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
         toast.error(t("Please check the voucher fields."));
       },
     )();
+  }
+
+  async function handleCreateProductionReceipt() {
+    if (!currentId || creatingFollowup) return;
+    setCreatingFollowup(true);
+    try {
+      const result = await unwrapAs<{ id: string }>(
+        invalidateWmsAfter(createFollowupDraftAction(currentId), queryClient),
+      );
+      if (result) router.push(`/dashboard/vouchers/import/new?id=${encodeURIComponent(result.id)}`);
+    } finally {
+      setCreatingFollowup(false);
+    }
   }
 
   function printDocument() {
@@ -423,277 +359,55 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
                 {t("Confirm")}
               </Button>
             ) : null}
+            {loaded?.status === "CONFIRMED" && loaded.type === "EXPORT_PROCESSING" && canWrite ? (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy || creatingFollowup}
+                onClick={() => void handleCreateProductionReceipt()}
+              >
+                {t("Create production receipt")}
+              </Button>
+            ) : null}
           </div>
         </div>
 
         <div className="grid gap-5 xl:grid-cols-2">
-          <Card className="gap-0">
-            <CardHeader>
-              <CardTitle>{t("Voucher details")}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-5">
-              <FieldGroup className="grid gap-4 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="voucher-type">{t("Voucher type")}</FieldLabel>
-                  <Select
-                    value={type}
-                    onValueChange={(value) => changeType(value as VoucherType)}
-                    disabled={!editable || itemsLoading}
-                  >
-                    <SelectTrigger id="voucher-type">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {types.map((voucherType) => (
-                          <SelectItem key={voucherType} value={voucherType}>
-                            {t(VOUCHER_TYPE_LABEL[voucherType])}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="voucher-date">{t("Voucher date")}</FieldLabel>
-                  <CalendarDatePicker
-                    id="voucher-date"
-                    value={date}
-                    onChange={(value) => form.setValue("date", value, { shouldDirty: true })}
-                    disabled={!editable}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="voucher-document-number">{t("Voucher no.")}</FieldLabel>
-                  <Input
-                    id="voucher-document-number"
-                    maxLength={100}
-                    disabled={!editable}
-                    placeholder="BD27/08-225"
-                    {...form.register("documentNumber")}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="voucher-issue-reason">{t("Issue reason")}</FieldLabel>
-                  <Select
-                    value={issueReason}
-                    onValueChange={(value) =>
-                      form.setValue("issueReason", value as VoucherIssueReason, { shouldDirty: true })
-                    }
-                    disabled={!editable}
-                  >
-                    <SelectTrigger id="voucher-issue-reason" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {issueReasonValues.map((reason) => (
-                          <SelectItem key={reason} value={reason}>
-                            {t(VOUCHER_ISSUE_REASON_LABEL[reason])}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-              </FieldGroup>
-
-              {editable ? (
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={itemsLoading}
-                    onClick={() =>
-                      append({
-                        key: nextKey.current++,
-                        itemId: null,
-                        quantity: "",
-                        remarkText: "",
-                        remarkUnit: "",
-                        note: "",
-                      })
-                    }
-                  >
-                    <Plus data-icon="inline-start" />
-                    {t("Add line")}
-                  </Button>
-                  <Button type="button" variant="outline" disabled={itemsLoading} onClick={() => setPasteOpen(true)}>
-                    <ClipboardPaste data-icon="inline-start" />
-                    {t("Paste from Excel")}
-                  </Button>
-                </div>
-              ) : null}
-
-              <div className="overflow-x-auto rounded-lg border">
-                <Table className="min-w-170">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-12">{t("No.")}</TableHead>
-                      <TableHead className="min-w-60">{t("Items")}</TableHead>
-                      <TableHead className="w-20">{t("UoM")}</TableHead>
-                      <TableHead className="w-32 text-right">{t("Quantity")}</TableHead>
-                      <TableHead className="min-w-48">{t("Remark")}</TableHead>
-                      {editable ? <TableHead className="w-12" /> : null}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {fields.map((field, index) => {
-                      const line = lines[index];
-                      if (!line) return null;
-                      return (
-                        <TableRow key={field.id}>
-                          <TableCell className="text-muted-foreground tabular-nums">{index + 1}</TableCell>
-                          <TableCell>
-                            {editable ? (
-                              <ItemPicker
-                                items={pickerItems}
-                                value={line.itemId}
-                                disabled={itemsLoading}
-                                excludeIds={lines
-                                  .filter(
-                                    (item): item is VoucherDocumentLine & { itemId: string } =>
-                                      item.key !== line.key && Boolean(item.itemId),
-                                  )
-                                  .map((item) => item.itemId)}
-                                onChange={(item) => patchLine(line.key, { itemId: item._id })}
-                              />
-                            ) : (
-                              <span>
-                                {line.itemId
-                                  ? `${itemById.get(line.itemId)?.code ?? ""} · ${itemById.get(line.itemId)?.name ?? ""}${
-                                      itemById.get(line.itemId)?.spec ? ` · ${itemById.get(line.itemId)?.spec}` : ""
-                                    }`
-                                  : ""}
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell>{line.itemId ? itemById.get(line.itemId)?.unit : ""}</TableCell>
-                          <TableCell className="text-right">
-                            {editable ? (
-                              <QtyInput
-                                value={line.quantity}
-                                onChange={(quantity) => patchLine(line.key, { quantity })}
-                              />
-                            ) : (
-                              <span className="tabular-nums">{formatQty(line.quantity)}</span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {editable ? (
-                              <VoucherRemarkInput
-                                index={index}
-                                text={line.remarkText}
-                                unit={line.remarkUnit}
-                                onTextChange={(remarkText) => patchLine(line.key, { remarkText })}
-                                onUnitChange={(remarkUnit) => patchLine(line.key, { remarkUnit })}
-                              />
-                            ) : (
-                              formatVoucherRemark(line)
-                            )}
-                          </TableCell>
-                          {editable ? (
-                            <TableCell>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={t("Delete line")}
-                                onClick={() => remove(index)}
-                              >
-                                <Trash2 />
-                              </Button>
-                            </TableCell>
-                          ) : null}
-                        </TableRow>
-                      );
-                    })}
-                    {lines.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={editable ? 6 : 5} className="text-muted-foreground h-20 text-center">
-                          {t("No lines yet.")}
-                        </TableCell>
-                      </TableRow>
-                    ) : null}
-                    {lines.length > 0 ? (
-                      <TableRow className="font-semibold">
-                        <TableCell colSpan={3}>{t("TOTAL")}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatQty(total)}</TableCell>
-                        <TableCell colSpan={editable ? 2 : 1} />
-                      </TableRow>
-                    ) : null}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="min-w-0 gap-0 py-0">
-            <CardHeader className="items-center py-4">
-              <CardTitle className="self-center">{t("Preview")}</CardTitle>
-              <CardAction className="row-span-1 flex flex-wrap items-center justify-end gap-2 self-center">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label={t("Zoom out")}
-                  disabled={previewZoomStep === 0}
-                  onClick={() => setPreviewZoomStep((current) => current - 1)}
-                >
-                  <ZoomOut data-icon="inline-start" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label={t("Zoom in")}
-                  disabled={previewZoomStep >= 6}
-                  onClick={() => setPreviewZoomStep((current) => current + 1)}
-                >
-                  <ZoomIn data-icon="inline-start" />
-                </Button>
-                <Button type="button" variant="outline" size="sm" onClick={printDocument}>
-                  <Printer data-icon="inline-start" />
-                  {t("Print")}
-                </Button>
-                <Button type="button" variant="outline" size="sm" onClick={() => void downloadXlsx()}>
-                  <Download data-icon="inline-start" />
-                  {t("Download Excel")}
-                </Button>
-              </CardAction>
-            </CardHeader>
-            <CardContent
-              data-voucher-preview
-              ref={previewContainerRef}
-              className="bg-muted h-[calc(100svh-16rem)] overflow-auto rounded-b-xl p-4"
-            >
-              <VoucherPaper
-                direction={direction}
-                documentNumber={documentNumber || loaded?.voucherNo || ""}
-                date={date}
-                issueReason={issueReason}
-                lines={paperLines}
-                previewZoom={previewZoom}
-              />
-            </CardContent>
-          </Card>
+          <GoodsIssueDetails
+            form={form}
+            fields={fields}
+            lines={lines}
+            pickerItems={pickerItems}
+            itemById={itemById}
+            types={types}
+            editable={editable}
+            itemsLoading={itemsLoading}
+            total={total}
+            onAddLine={() =>
+              append({
+                key: nextKey.current++,
+                itemId: null,
+                quantity: "",
+                remarkText: "",
+                remarkUnit: "",
+                note: "",
+              })
+            }
+            onOpenPaste={() => setPasteOpen(true)}
+            onPatchLine={patchLine}
+            onRemoveLine={remove}
+            onTypeChange={changeType}
+          />
+          <GoodsIssuePreview
+            documentNumber={documentNumber || loaded?.voucherNo || ""}
+            date={date}
+            issueReason={issueReason}
+            lines={paperLines}
+            onPrint={printDocument}
+            onDownload={() => void downloadXlsx()}
+          />
         </div>
       </div>
-
-      {mounted
-        ? createPortal(
-            <div data-print-root data-print-landscape>
-              <VoucherPaper
-                direction={direction}
-                documentNumber={documentNumber || loaded?.voucherNo || ""}
-                date={date}
-                issueReason={issueReason}
-                lines={paperLines}
-              />
-            </div>,
-            document.body,
-          )
-        : null}
 
       <ConfirmDialog
         open={confirmOpen}
@@ -702,10 +416,10 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
         description={
           direction === "OUT"
             ? t(
-                "Stock is deducted only for the issued items and issuing more than the stock is not allowed. Production receipts already consume their direct BOM. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
+                "Stock is deducted only for the issued items and issuing more than the stock is not allowed. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
               )
             : t(
-                "Stock is increased immediately. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
+                "Only the received items are added to stock; production receipts do not automatically consume BOM components. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
               )
         }
         confirmLabel={t("Confirm")}

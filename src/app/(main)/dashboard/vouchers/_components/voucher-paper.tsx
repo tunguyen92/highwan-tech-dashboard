@@ -51,7 +51,7 @@ export function VoucherPaper({
     <article
       data-print-paper
       style={previewZoom ? { zoom: previewZoom } : undefined}
-      className="voucher-paper mx-auto flex min-h-[560px] w-full min-w-[700px] flex-col bg-white p-[1.5cm] text-black"
+      className="voucher-paper mx-auto flex min-h-140 w-full min-w-175 flex-col bg-white p-[1.5cm] text-black"
     >
       <header className="mb-4 text-center">
         <h2 className="text-xl font-bold tracking-wide">{direction === "OUT" ? "DELIVERY NOTE" : "GOODS RECEIPT"}</h2>

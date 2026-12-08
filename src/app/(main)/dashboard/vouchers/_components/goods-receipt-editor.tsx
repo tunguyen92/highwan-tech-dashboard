@@ -15,6 +15,7 @@ import { CalendarDatePicker } from "@/components/calendar-date-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n/provider";
@@ -32,6 +33,7 @@ import { useLoad } from "@/lib/wms/use-load";
 import {
   cancelVoucherAction,
   confirmVoucherAction,
+  createFollowupDraftAction,
   deleteDraftAction,
   getVoucherAction,
   saveDraftAction,
@@ -49,6 +51,7 @@ const voucherTypeValues = Object.values(VOUCHER_TYPE) as [VoucherType, ...Vouche
 const goodsReceiptFormSchema = z.object({
   type: z.enum(voucherTypeValues),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  batchNote: z.string().max(200),
   lines: z.array(
     z.object({
       itemId: z.string().nullable(),
@@ -69,12 +72,14 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
   const { items, loading: itemsLoading } = useItems();
   const [currentId, setCurrentId] = useState(voucherId);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [creatingFollowup, setCreatingFollowup] = useState(false);
   const [dialog, setDialog] = useState<VoucherSheetDialog>(null);
   const form = useForm<GoodsReceiptFormValues>({
     resolver: zodResolver(goodsReceiptFormSchema),
     defaultValues: {
       type: "IMPORT_MATERIAL",
       date: todayYmd(),
+      batchNote: "",
       lines: [],
     },
   });
@@ -105,6 +110,7 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
     form.reset({
       type: loaded.type,
       date: toYmd(loaded.voucherDate),
+      batchNote: loaded.batchNote ?? "",
       lines: loaded.lines.map((line) => ({ itemId: line.itemId, quantity: line.quantity })),
     });
   }, [form, loaded]);
@@ -150,6 +156,7 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
         saveDraftAction(currentId, {
           type: values.type,
           voucherDate: ymdToDate(values.date).toISOString(),
+          batchNote: values.batchNote.trim() || undefined,
           lines: validLines.map((line) => ({
             itemId: line.itemId,
             quantity: line.quantity,
@@ -208,6 +215,19 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
       setDialog(null);
       toast.success(t("Voucher cancelled. Stock was restored with reversal transactions."));
       reload();
+    }
+  }
+
+  async function handleCreateSaleIssue() {
+    if (!currentId || creatingFollowup) return;
+    setCreatingFollowup(true);
+    try {
+      const result = await unwrapAs<{ id: string }>(
+        invalidateWmsAfter(createFollowupDraftAction(currentId), queryClient),
+      );
+      if (result) router.push(`/dashboard/vouchers/export/new?id=${encodeURIComponent(result.id)}`);
+    } finally {
+      setCreatingFollowup(false);
     }
   }
 
@@ -289,6 +309,16 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
                 {t("Confirm")}
               </Button>
             ) : null}
+            {status === "CONFIRMED" && type === "PRODUCTION_RECEIPT" && canWrite ? (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy || creatingFollowup}
+                onClick={() => void handleCreateSaleIssue()}
+              >
+                {t("Create sale issue")}
+              </Button>
+            ) : null}
           </div>
         </div>
 
@@ -338,6 +368,10 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
                   onChange={(value) => form.setValue("date", value, { shouldDirty: true })}
                   disabled={!editable}
                 />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="receipt-batch-note">{t("Batch note")}</FieldLabel>
+                <Input id="receipt-batch-note" maxLength={200} disabled={!editable} {...form.register("batchNote")} />
               </Field>
             </FieldGroup>
 
@@ -446,7 +480,7 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
         onOpenChange={setConfirmOpen}
         title={t("Confirm the voucher and post to the stock ledger?")}
         description={t(
-          "Stock is increased immediately. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
+          "Only the received items are added to stock; production receipts do not automatically consume BOM components. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
         )}
         confirmLabel={t("Confirm")}
         onConfirm={handleConfirm}

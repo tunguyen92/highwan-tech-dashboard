@@ -239,8 +239,8 @@ export const vi: Record<string, string> = {
   "No data for this month.": "Không có số liệu trong tháng này.",
   "Requirement = (products received from production in the month, net of cancellations) * their direct active BOM.":
     "Nhu cầu = (hàng nhập từ sản xuất trong tháng, đã trừ phần hủy) * BOM trực tiếp đang áp dụng.",
-  'Production receipts consume their direct BOM components. Sales and other issue vouchers do not consume BOM components again. Items marked "Not reconciled" are ignored.':
-    'Phiếu nhập từ sản xuất tiêu hao thành phần BOM trực tiếp. Phiếu bán hàng và các phiếu xuất khác không trừ BOM lần nữa. Mã đánh dấu "Không đối chiếu" bị bỏ qua.',
+  'Actual usage comes from production issue vouchers. Sales and other issue vouchers are not counted as production usage. Legacy automatic BOM entries are still included. Items marked "Not reconciled" are ignored.':
+    'Tiêu hao thực tế lấy từ phiếu xuất sản xuất. Phiếu bán hàng và phiếu xuất khác không được tính là tiêu hao sản xuất. Các dòng BOM tự động từ dữ liệu cũ vẫn được tính. Mã đánh dấu "Không đối chiếu" bị bỏ qua.',
   "Work in progress on the line at month end (materials issued but finished products not yet received) skews the figures temporarily and is made up the following month.":
     "Hàng dở dang trên chuyền cuối tháng (đã xuất nguyên liệu nhưng chưa nhập thành phẩm) làm lệch số liệu tạm thời và được bù lại ở tháng sau.",
   "If a BOM is changed mid-month, that month's figures are only approximate because the currently active version is used.":
@@ -280,6 +280,11 @@ export const vi: Record<string, string> = {
   "Goods issues": "Phiếu xuất kho",
   "Create goods receipt": "Tạo phiếu nhập kho",
   "Create goods issue": "Tạo phiếu xuất kho",
+  "Create production receipt": "Tạo phiếu nhập sản xuất",
+  "Create sale issue": "Tạo phiếu xuất bán hàng",
+  "A follow-up draft cannot be created for this voucher type.": "Không thể tạo phiếu tiếp theo cho loại phiếu này.",
+  "The confirmed voucher has no items allowed on the follow-up voucher.":
+    "Phiếu đã xác nhận không có mã hàng phù hợp để chuyển sang phiếu tiếp theo.",
   Preview: "Xem trước",
   Print: "In",
   "Download Excel": "Tải Excel",
@@ -288,7 +293,8 @@ export const vi: Record<string, string> = {
   "Back to vouchers": "Quay lại danh sách phiếu",
   "Voucher details": "Thông tin phiếu",
   "Issue reason": "Lý do xuất kho",
-  "Processing delivery": "Giao hàng gia công",
+  "Batch note": "Mã đợt",
+  "Production issue": "Xuất sản xuất",
   Samples: "Hàng mẫu",
   "Not good goods": "Hàng Not good",
   "Return not good goods": "Trả hàng Not good",
@@ -329,7 +335,7 @@ export const vi: Record<string, string> = {
   "Draft voucher": "Phiếu nháp",
   "New voucher": "Tạo phiếu mới",
   "A draft does not affect stock. The stock ledger is only written when you confirm.":
-    "Phiếu nháp chưa ảnh hưởng tồn kho. Khi xác nhận phiếu xuất thành phẩm, hệ thống cũng trừ nguyên liệu theo BOM đang áp dụng.",
+    "Phiếu nháp chưa ảnh hưởng tồn kho. Chỉ khi xác nhận mới ghi nhận biến động vào sổ kho.",
   "A confirmed voucher cannot be edited. If it is wrong, cancel it and create a new one.":
     "Phiếu đã xác nhận không được sửa. Nếu nhập sai, hãy hủy phiếu và lập phiếu mới.",
   "Voucher cancelled at": "Phiếu đã bị hủy lúc",
@@ -344,10 +350,10 @@ export const vi: Record<string, string> = {
   "Save draft": "Lưu nháp",
   Confirm: "Xác nhận",
   "Confirm the voucher and post to the stock ledger?": "Xác nhận phiếu và ghi sổ kho?",
-  "Stock is deducted only for the issued items and issuing more than the stock is not allowed. Production receipts already consume their direct BOM. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.":
-    "Hệ thống chỉ trừ các mặt hàng ghi trên phiếu và không cho xuất vượt tồn. Phiếu nhập từ sản xuất đã trừ BOM trực tiếp. Sau khi xác nhận không sửa được; nếu sai chỉ có thể hủy phiếu.",
-  "Stock is increased immediately. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.":
-    "Hệ thống tăng tồn kho ngay. Sau khi xác nhận không sửa được; nếu sai chỉ có thể hủy phiếu.",
+  "Stock is deducted only for the issued items and issuing more than the stock is not allowed. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.":
+    "Hệ thống chỉ trừ các mặt hàng ghi trên phiếu và không cho xuất vượt tồn. Sau khi xác nhận không sửa được; nếu sai chỉ có thể hủy phiếu.",
+  "Only the received items are added to stock; production receipts do not automatically consume BOM components. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.":
+    "Chỉ cộng các mặt hàng nhập vào kho; phiếu nhập từ sản xuất không tự động tiêu hao thành phần BOM. Sau khi xác nhận không sửa được; nếu sai chỉ có thể hủy phiếu.",
   Replace: "Thay thế",
   "Delete this draft voucher?": "Xóa phiếu nháp này?",
   "The draft is deleted permanently. Stock is not affected.": "Phiếu nháp bị xóa vĩnh viễn. Không ảnh hưởng tồn kho.",
@@ -356,8 +362,8 @@ export const vi: Record<string, string> = {
     "Hệ thống ghi giao dịch đảo để hoàn tồn kho, lịch sử vẫn được giữ. Hủy phiếu nhập sẽ bị chặn nếu hàng đã được xuất đi.",
   "Receive raw materials from partners and finished products from production. A voucher only posts to the stock ledger once confirmed.":
     "Nhập nguyên liệu từ đối tác và nhập thành phẩm từ sản xuất. Phiếu chỉ ghi sổ kho khi được xác nhận.",
-  "Issue goods. Stock is reduced for only the explicitly issued items because production receipts already consume their direct BOM. Issuing more than the stock is not allowed.":
-    "Lập phiếu xuất hàng. Hệ thống chỉ trừ mặt hàng xuất vì phiếu nhập từ sản xuất đã tiêu hao BOM trực tiếp. Không cho xuất vượt tồn kho.",
+  "Issue goods. Stock is reduced for only the explicitly issued items. Record production consumption on a production issue voucher; sales only deduct the finished products sold. Issuing more than the stock is not allowed.":
+    "Lập phiếu xuất hàng. Hệ thống chỉ trừ mặt hàng ghi trên phiếu. Tiêu hao sản xuất được ghi bằng phiếu xuất sản xuất; phiếu bán hàng chỉ trừ thành phẩm đã bán. Không cho xuất vượt tồn kho.",
   "Search by voucher number...": "Tìm theo số phiếu...",
   "Create voucher": "Tạo phiếu",
   "No vouchers yet.": "Chưa có phiếu nào.",
@@ -412,7 +418,6 @@ export const vi: Record<string, string> = {
   "Receive from production": "Nhập từ sản xuất",
   "Other receipt": "Nhập khác",
   "Sale issue": "Xuất bán hàng",
-  "Deliver for outsourcing": "Giao hàng gia công",
   "Other issue": "Xuất khác",
   Draft: "Nháp",
   Confirmed: "Đã xác nhận",
@@ -466,7 +471,7 @@ export const vi: Record<string, string> = {
   "Cannot cancel because there is not enough stock now (the goods were already issued). Cancel the related issue voucher first":
     "Không thể hủy vì tồn kho hiện không đủ (hàng đã được xuất). Hãy hủy phiếu xuất liên quan trước",
   "The voucher is no longer a draft.": "Phiếu không còn ở trạng thái nháp.",
-  "Only confirmed vouchers can be cancelled.": "Chỉ hủy được phiếu đã xác nhận.",
+  "Only confirmed vouchers can be processed.": "Chỉ xử lý được phiếu đã xác nhận.",
   "Only draft vouchers can be edited or deleted.": "Chỉ sửa hoặc xóa được phiếu nháp.",
   "The voucher has no lines.": "Phiếu chưa có dòng nào.",
   "The voucher contains a duplicate item.": "Phiếu có mã hàng bị trùng.",

@@ -19,7 +19,7 @@ export function getSaleAmountTotals(report: SaleAmountReport, vatRate: SaleVatRa
     .reduce((sum, row) => (row.amount === null ? sum : sum.plus(row.amount)), new TotalDecimal(0))
     .toString();
   const vat = new TotalDecimal(subTotal).times(vatRate).div(100).toString();
-  const grandTotal = new TotalDecimal(subTotal).minus(vat).toString();
+  const grandTotal = new TotalDecimal(subTotal).plus(vat).toString();
 
   return { quantities, totalQuantity, subTotal, vat, grandTotal };
 }

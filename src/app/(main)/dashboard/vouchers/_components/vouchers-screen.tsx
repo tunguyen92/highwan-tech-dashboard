@@ -86,7 +86,7 @@ export function VouchersScreen({ direction }: { direction: "IN" | "OUT" }) {
                 "Receive raw materials from partners and finished products from production. A voucher only posts to the stock ledger once confirmed.",
               )
             : t(
-                "Issue goods. Stock is reduced for only the explicitly issued items because production receipts already consume their direct BOM. Issuing more than the stock is not allowed.",
+                "Issue goods. Stock is reduced for only the explicitly issued items. Record production consumption on a production issue voucher; sales only deduct the finished products sold. Issuing more than the stock is not allowed.",
               )
         }
         actions={
