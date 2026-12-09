@@ -183,13 +183,19 @@ export function SaleAmountReport() {
           {!loading && data && data.rows.length > 0 && totals ? (
             <>
               <TableRow className="bg-muted/50 font-semibold">
-                <TableCell colSpan={3 + deliveries.length + 1}>{t("SUB TOTAL")}</TableCell>
+                <TableCell colSpan={3}>TOTAL</TableCell>
+                {deliveries.map((delivery) => (
+                  <TableCell key={delivery.id} className="text-right tabular-nums">
+                    {formatQty(totals.quantities[delivery.id])}
+                  </TableCell>
+                ))}
+                <TableCell className="text-right tabular-nums">{formatQty(totals.totalQuantity)}</TableCell>
                 <TableCell />
                 <TableCell className="text-right tabular-nums">{formatPrice(totals.subTotal)}</TableCell>
               </TableRow>
               <TableRow>
                 <TableCell colSpan={3} className="font-semibold">
-                  {t("VAT")}
+                  VAT
                 </TableCell>
                 {deliveries.map((delivery) => (
                   <TableCell key={delivery.id} />
@@ -197,7 +203,7 @@ export function SaleAmountReport() {
                 <TableCell />
                 <TableCell>
                   <Select value={String(vatRate)} onValueChange={(value) => setVatRate(Number(value) as SaleVatRate)}>
-                    <SelectTrigger size="sm" className="w-24" aria-label={t("VAT")}>
+                    <SelectTrigger size="sm" className="w-24" aria-label="VAT">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -214,14 +220,7 @@ export function SaleAmountReport() {
                 <TableCell className="text-right tabular-nums">{formatPrice(totals.vat)}</TableCell>
               </TableRow>
               <TableRow className="bg-muted font-semibold">
-                <TableCell colSpan={3}>{t("G TOTAL")}</TableCell>
-                {deliveries.map((delivery) => (
-                  <TableCell key={delivery.id} className="text-right tabular-nums">
-                    {formatQty(totals.quantities[delivery.id])}
-                  </TableCell>
-                ))}
-                <TableCell className="text-right tabular-nums">{formatQty(totals.totalQuantity)}</TableCell>
-                <TableCell />
+                <TableCell colSpan={columns - 1}>G. TOTAL</TableCell>
                 <TableCell className="text-right tabular-nums">{formatPrice(totals.grandTotal)}</TableCell>
               </TableRow>
             </>
