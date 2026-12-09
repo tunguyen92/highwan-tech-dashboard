@@ -149,6 +149,7 @@ export const saleAmountExportSchema = saleAmountDateRangeSchema.refine((value) =
   path: ["to"],
   message: "End date must be on or after start date",
 });
+export const purchaseSalesSchema = saleAmountExportSchema;
 export const reconciliationSchema = z.object({
   period: periodStr,
   tolerancePercent: z.number().min(0).max(100).default(2),

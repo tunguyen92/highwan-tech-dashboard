@@ -6,6 +6,7 @@ import {
   getCurrentStock,
   getCurrentStockPage,
   getMonthlyReconciliation,
+  getPurchaseSales,
   getStockCard,
   getStockSummary,
   vnDayStart,
@@ -14,6 +15,7 @@ import { getSaleAmount, getSaleAmounts } from "@/server/lib/sale-amount";
 import {
   currentStockPageSchema,
   currentStockSchema,
+  purchaseSalesSchema,
   reconciliationSchema,
   saleAmountExportSchema,
   saleAmountSchema,
@@ -42,6 +44,14 @@ export async function stockSummaryAction(input: unknown) {
     const d = stockSummarySchema.parse(input);
     const r = range(d.from, d.to);
     return getStockSummary(r.from, r.to, d.type);
+  });
+}
+
+export async function purchaseSalesAction(input: unknown) {
+  return run("report:read", async () => {
+    const d = purchaseSalesSchema.parse(input);
+    const r = range(d.from, d.to);
+    return getPurchaseSales(r.from, r.to);
   });
 }
 

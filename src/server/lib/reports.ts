@@ -1,7 +1,7 @@
 import Decimal from "decimal.js";
 import { type PipelineStage, Types } from "mongoose";
 
-import { ITEM_TYPE, type ItemType } from "@/lib/wms/constants";
+import { ITEM_TYPE, type ItemType, VOUCHER_STATUS, VOUCHER_TYPE } from "@/lib/wms/constants";
 import { Item } from "@/server/models/item";
 import { StockTransaction } from "@/server/models/stock-transaction";
 import { Voucher } from "@/server/models/voucher";
@@ -145,6 +145,49 @@ export async function getStockSummary(from: Date, to: Date, type?: ItemType) {
       closing: opening.plus(inQty).minus(outQty).toString(),
     };
   });
+}
+
+/** Confirmed raw-material receipts and sale issues by item for [from, to). */
+export async function getPurchaseSales(from: Date, to: Date) {
+  const zero = { $toDecimal: 0 };
+  const rows = await Voucher.aggregate<{
+    _id: Types.ObjectId;
+    purchase: Types.Decimal128;
+    sales: Types.Decimal128;
+    item: { code: string; name: string; spec?: string; unit: string };
+  }>([
+    {
+      $match: {
+        status: VOUCHER_STATUS.CONFIRMED,
+        type: { $in: [VOUCHER_TYPE.IMPORT_MATERIAL, VOUCHER_TYPE.EXPORT_PRODUCT] },
+        voucherDate: { $gte: from, $lt: to },
+      },
+    },
+    { $unwind: "$lines" },
+    {
+      $group: {
+        _id: "$lines.itemId",
+        purchase: {
+          $sum: { $cond: [{ $eq: ["$type", VOUCHER_TYPE.IMPORT_MATERIAL] }, "$lines.quantity", zero] },
+        },
+        sales: {
+          $sum: { $cond: [{ $eq: ["$type", VOUCHER_TYPE.EXPORT_PRODUCT] }, "$lines.quantity", zero] },
+        },
+      },
+    },
+    { $lookup: { from: Item.collection.name, localField: "_id", foreignField: "_id", as: "item" } },
+    { $unwind: "$item" },
+    { $sort: { "item.code": 1 } },
+  ]);
+  return rows.map((row) => ({
+    itemId: String(row._id),
+    code: row.item.code,
+    name: row.item.name,
+    spec: row.item.spec,
+    unit: row.item.unit,
+    purchase: row.purchase.toString(),
+    sales: row.sales.toString(),
+  }));
 }
 
 export type ReconStatus = "OVER" | "NO_NORM" | "UNDER" | "OK";

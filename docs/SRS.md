@@ -158,6 +158,7 @@ _Bảng 3.5.1: loại phiếu và loại mã hàng được phép_
 | FR-RPT-02 | Đối chiếu định mức theo tháng (mục 6.4)                                                                                                                                                                                   | report:read |
 | FR-RPT-03 | Báo cáo NXT, thẻ kho, tồn kho, đối chiếu, tổng nhu cầu xuất được CSV (UTF-8 có BOM, ô được đặt trong dấu nháy)                                                                                                            | report:read |
 | FR-RPT-04 | Sale Amount (admin): lọc theo khoảng ngày (tính trọn ngày theo giờ Việt Nam) và một trong 5 chuyền BIDET, LW/BT, LW ASSY, FUSE ASSY, AL; chỉ tính phiếu Xuất bán hàng đã xác nhận; chuyền được xác định từ đầu số chứng từ: BD, LB, CW, AF, A. Mỗi cột là một phiếu, mỗi dòng là một thành phẩm, kèm tổng số lượng, giá hiện tại và thành tiền. Phiếu không nhận diện được chuyền bị bỏ qua; sản phẩm chưa có giá không tính thành tiền. Xuất Excel đúng khoảng ngày đã chọn, gồm 5 sheet tương ứng 5 chuyền. | sale-amount:read |
+| FR-RPT-05 | Tab Nhập mua / Xuất bán trong báo cáo NXT: theo khoảng ngày nghiệp vụ, tính trọn ngày theo giờ Việt Nam; cộng số lượng theo từng mã hàng từ phiếu nhập nguyên liệu và xuất bán hiện đang xác nhận. Không tính phiếu nháp, phiếu đã hủy, xuất nhập sản xuất hoặc các phiếu khác; hủy phiếu làm thay đổi số liệu kỳ gốc. Xuất CSV; không thay đổi tồn kho. | report:read |
 
 ### 3.8 Đa ngôn ngữ (I18N)
 

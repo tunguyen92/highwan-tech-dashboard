@@ -212,6 +212,15 @@ export const vi: Record<string, string> = {
   ". version": ". phiên bản",
   "/ 1 unit": "/ 1 đơn vị",
   "Stock in / out / balance report": "Báo cáo Nhập - Xuất - Tồn",
+  "Stock in / out / balance": "Nhập - Xuất - Tồn",
+  "Purchases / sales": "Nhập mua / Xuất bán",
+  "Purchases / sales report": "Báo cáo Nhập mua / Xuất bán",
+  "Raw-material receipts and sale issues per item for the selected period.":
+    "Tổng nhập nguyên liệu và xuất bán theo từng mã hàng trong khoảng thời gian đã chọn.",
+  Purchased: "Nhập mua",
+  Sold: "Xuất bán",
+  "Only currently confirmed raw-material receipt and sale issue vouchers are included. Drafts, cancelled vouchers, production and other movements are excluded. Cancelling a voucher changes its original period.":
+    "Chỉ tính phiếu nhập nguyên liệu và xuất bán đang xác nhận. Không tính phiếu nháp, phiếu đã hủy, xuất nhập sản xuất và các biến động khác. Khi hủy phiếu, số liệu kỳ gốc sẽ thay đổi.",
   "Opening balance, total in, total out and closing balance per item.":
     "Tồn đầu kỳ, tổng nhập, tổng xuất và tồn cuối kỳ theo từng mã hàng.",
   Opening: "Tồn đầu",

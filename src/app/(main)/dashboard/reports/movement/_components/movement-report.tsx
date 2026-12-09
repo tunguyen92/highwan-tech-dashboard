@@ -12,7 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n/provider";
 import { unwrapAs } from "@/lib/wms/action-client";
 import { downloadCsv } from "@/lib/wms/csv";
-import { firstDayOfMonthYmd, formatQty, todayYmd } from "@/lib/wms/format";
+import { formatQty } from "@/lib/wms/format";
 import type { SummaryRow } from "@/lib/wms/types";
 import { stockSummaryAction } from "@/server/actions/reports";
 
@@ -22,10 +22,18 @@ import { useCachedLoad } from "../../../_components/wms/use-cached-load";
 
 type TypeFilter = "ALL" | "MATERIAL" | "SEMI" | "PRODUCT";
 
-export function MovementReport() {
+export function MovementReport({
+  from,
+  to,
+  setFrom,
+  setTo,
+}: {
+  from: string;
+  to: string;
+  setFrom: (value: string) => void;
+  setTo: (value: string) => void;
+}) {
   const t = useT();
-  const [from, setFrom] = useState(firstDayOfMonthYmd());
-  const [to, setTo] = useState(todayYmd());
   const [type, setType] = useState<TypeFilter>("ALL");
 
   const { data, loading, failed, refreshing, reload, fetchFresh } = useCachedLoad(

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { getServerT } from "@/lib/i18n/server";
 
-import { MovementReport } from "./_components/movement-report";
+import { MovementReportTabs } from "./_components/movement-report-tabs";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getServerT();
@@ -10,5 +10,5 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function Page() {
-  return <MovementReport />;
+  return <MovementReportTabs />;
 }

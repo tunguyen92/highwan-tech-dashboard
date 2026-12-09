@@ -209,6 +209,15 @@ export const ko: Record<string, string> = {
   ". version": ". 버전",
   "/ 1 unit": "/ 1개",
   "Stock in / out / balance report": "입고 / 출고 / 잔액 보고서",
+  "Stock in / out / balance": "입고 / 출고 / 재고",
+  "Purchases / sales": "구매 입고 / 판매 출고",
+  "Purchases / sales report": "구매 입고 / 판매 출고 보고서",
+  "Raw-material receipts and sale issues per item for the selected period.":
+    "선택한 기간의 품목별 원자재 입고와 판매 출고입니다.",
+  Purchased: "구매 입고",
+  Sold: "판매 출고",
+  "Only currently confirmed raw-material receipt and sale issue vouchers are included. Drafts, cancelled vouchers, production and other movements are excluded. Cancelling a voucher changes its original period.":
+    "현재 확정된 원자재 입고 및 판매 출고 전표만 포함합니다. 임시 저장 및 취소된 전표, 생산 및 기타 거래는 제외됩니다. 전표를 취소하면 원래 기간의 수치가 변경됩니다.",
   "Opening balance, total in, total out and closing balance per item.":
     "품목별 기초 잔액, 총입고, 총출고 및 기말 잔액입니다.",
   Opening: "기초",
