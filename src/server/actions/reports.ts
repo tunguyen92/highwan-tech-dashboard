@@ -11,7 +11,7 @@ import {
   getStockSummary,
   vnDayStart,
 } from "@/server/lib/reports";
-import { getSaleAmount, getSaleAmounts } from "@/server/lib/sale-amount";
+import { getSaleAmount, getSaleAmounts, nextSaleAmountDocumentNumber } from "@/server/lib/sale-amount";
 import {
   currentStockPageSchema,
   currentStockSchema,
@@ -67,7 +67,9 @@ export async function saleAmountExportAction(input: unknown) {
   return run("sale-amount:read", async () => {
     const d = saleAmountExportSchema.parse(input);
     const r = range(d.from, d.to);
-    return getSaleAmounts(r.from, r.to);
+    const reports = await getSaleAmounts(r.from, r.to);
+    const documentNumber = await nextSaleAmountDocumentNumber();
+    return { reports, documentNumber };
   });
 }
 

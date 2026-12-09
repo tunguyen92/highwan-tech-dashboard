@@ -1,177 +1,304 @@
 import ExcelJS from "exceljs";
 
-import type { TFunction } from "@/lib/i18n/translate";
 import { SALE_PRODUCTION_LINES, type SaleProductionLine } from "@/lib/wms/constants";
 import { toYmd } from "@/lib/wms/format";
 import { getSaleAmountTotals, type SaleVatRate } from "@/lib/wms/sale-amount";
 import type { SaleAmountReport } from "@/lib/wms/types";
 
-const quantityFormat = "#,##0.##########";
-const priceFormat = "#,##0.00";
-const excelDate = (value: string) => toYmd(value).split("-").reverse().join("/");
+const DELIVERY_START_COLUMN = 3;
+const TEMPLATE_DELIVERY_COLUMNS = 15;
+const DATA_START_ROW = 19;
+
+type TemplateWorksheetModel = ExcelJS.Worksheet["model"] & {
+  mergeCells?: string[];
+  merges: string[];
+};
+
+function columnName(column: number) {
+  let name = "";
+  let current = column;
+
+  while (current > 0) {
+    const remainder = (current - 1) % 26;
+    name = String.fromCharCode(65 + remainder) + name;
+    current = Math.floor((current - 1) / 26);
+  }
+
+  return name;
+}
+
+function parseCellReference(reference: string) {
+  const match = /^([A-Z]+)(\d+)$/.exec(reference);
+  if (!match) throw new Error(`Invalid Excel cell reference: ${reference}`);
+
+  let column = 0;
+  for (const character of match[1]) {
+    column = column * 26 + character.charCodeAt(0) - 64;
+  }
+
+  return { column, row: Number(match[2]) };
+}
+
+function parseRange(range: string) {
+  const [start, end] = range.split(":");
+  if (!end) throw new Error(`Invalid Excel range: ${range}`);
+
+  return { start: parseCellReference(start), end: parseCellReference(end) };
+}
+
+function formatRange(start: { column: number; row: number }, end: { column: number; row: number }) {
+  return `${columnName(start.column)}${start.row}:${columnName(end.column)}${end.row}`;
+}
+
+function getMergedRanges(worksheet: ExcelJS.Worksheet) {
+  return [...(worksheet.model as TemplateWorksheetModel).merges];
+}
+
+function unmergeRanges(worksheet: ExcelJS.Worksheet, ranges: string[]) {
+  for (const range of ranges) worksheet.unMergeCells(range);
+}
+
+function mergeRanges(worksheet: ExcelJS.Worksheet, ranges: string[]) {
+  for (const range of ranges) worksheet.mergeCells(range);
+}
+
+function shiftRangesForColumnInsertion(ranges: string[], insertionColumn: number, count: number) {
+  return ranges.map((range) => {
+    const { start, end } = parseRange(range);
+
+    if (start.column >= insertionColumn) {
+      start.column += count;
+      end.column += count;
+    } else if (end.column >= insertionColumn) {
+      end.column += count;
+    } else if (start.row === 16 && start.column === DELIVERY_START_COLUMN && end.column === 17) {
+      end.column += count;
+    }
+
+    return formatRange(start, end);
+  });
+}
+
+function shiftRangesForRowInsertion(ranges: string[], insertionRow: number, count: number) {
+  return ranges.map((range) => {
+    const { start, end } = parseRange(range);
+
+    if (start.row >= insertionRow) {
+      start.row += count;
+      end.row += count;
+    } else if (end.row >= insertionRow) {
+      end.row += count;
+    }
+
+    return formatRange(start, end);
+  });
+}
+
+function extendDeliveryColumns(worksheet: ExcelJS.Worksheet, deliveryColumnCount: number) {
+  const extraColumns = deliveryColumnCount - TEMPLATE_DELIVERY_COLUMNS;
+  if (extraColumns <= 0) return;
+
+  const merges = getMergedRanges(worksheet);
+  unmergeRanges(worksheet, merges);
+  worksheet.spliceColumns(
+    DELIVERY_START_COLUMN + TEMPLATE_DELIVERY_COLUMNS,
+    0,
+    ...Array.from({ length: extraColumns }, () => []),
+  );
+
+  const sourceColumn = DELIVERY_START_COLUMN + TEMPLATE_DELIVERY_COLUMNS - 1;
+  for (let offset = 0; offset < extraColumns; offset++) {
+    const column = sourceColumn + offset + 1;
+    worksheet.getColumn(column).width = worksheet.getColumn(sourceColumn).width;
+    for (let row = 1; row <= worksheet.rowCount; row++) {
+      worksheet.getCell(row, column).style = worksheet.getCell(row, sourceColumn).style;
+    }
+  }
+
+  mergeRanges(
+    worksheet,
+    shiftRangesForColumnInsertion(merges, DELIVERY_START_COLUMN + TEMPLATE_DELIVERY_COLUMNS, extraColumns),
+  );
+}
+
+function ensureDataRows(worksheet: ExcelJS.Worksheet, requiredRows: number) {
+  const totalRow = findRow(worksheet, 1, (value) => value === "Total");
+  const existingRows = totalRow - DATA_START_ROW;
+  const extraRows = requiredRows - existingRows;
+  if (extraRows <= 0) return;
+
+  const merges = getMergedRanges(worksheet);
+  unmergeRanges(worksheet, merges);
+  worksheet.duplicateRow(totalRow - 1, extraRows, true);
+  mergeRanges(worksheet, shiftRangesForRowInsertion(merges, totalRow, extraRows));
+}
+
+function findRow(worksheet: ExcelJS.Worksheet, column: number, predicate: (value: string) => boolean) {
+  for (let row = 1; row <= worksheet.rowCount; row++) {
+    const value = worksheet.getCell(row, column).value;
+    if (typeof value === "string" && predicate(value.trim())) return row;
+  }
+
+  throw new Error("The sale amount template is missing a required row.");
+}
+
+function findRowContaining(worksheet: ExcelJS.Worksheet, text: string) {
+  for (let row = 1; row <= worksheet.rowCount; row++) {
+    let found = false;
+    worksheet.getRow(row).eachCell((cell) => {
+      if (typeof cell.value === "string" && cell.value.includes(text)) found = true;
+    });
+    if (found) return row;
+  }
+
+  throw new Error(`The sale amount template is missing "${text}".`);
+}
+
+function formatTemplateDate(value: string) {
+  return value.split("-").reverse().join("/");
+}
+
+function excelDate(value: string) {
+  const [year, month, day] = toYmd(value).split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+function sumFormula(column: number, firstRow: number, lastRow: number) {
+  const letter = columnName(column);
+  return `SUM(${letter}${firstRow}:${letter}${lastRow})`;
+}
+
+function populateWorksheet(
+  worksheet: ExcelJS.Worksheet,
+  report: SaleAmountReport,
+  from: string,
+  to: string,
+  vatRate: SaleVatRate,
+  documentNumber: string,
+) {
+  const deliveryColumnCount = Math.max(TEMPLATE_DELIVERY_COLUMNS, report.deliveries.length);
+  extendDeliveryColumns(worksheet, deliveryColumnCount);
+  ensureDataRows(worksheet, report.rows.length);
+
+  const totalRow = findRow(worksheet, 1, (value) => value === "Total");
+  const vatRow = findRowContaining(worksheet, "VAT:");
+  const grandTotalRow = findRowContaining(worksheet, "G. TOTAL:");
+  const dataEndRow = totalRow - 1;
+  const totalQuantityColumn = DELIVERY_START_COLUMN + deliveryColumnCount;
+  const priceColumn = totalQuantityColumn + 1;
+  const amountColumn = priceColumn + 1;
+
+  const today = toYmd(new Date()).split("-");
+  const [todayYear, todayMonth, todayDay] = today;
+  worksheet.getCell("A2").value = ` Số:\u00a0${documentNumber}`;
+  worksheet.getCell("A4").value =
+    ` Hôm nay, ngày  ${Number(todayDay)}  Tháng  ${Number(todayMonth)}  năm  ${todayYear} Tại văn phòng Công ty TNHH HIGHWAN TECH VIETNAM, chúng tôi gồm có: `;
+  worksheet.getCell("A14").value =
+    `Đối chiếu công nợ từ ngày ${formatTemplateDate(from)} đến ngày ${formatTemplateDate(to)} cụ thể như sau:`;
+  const signatureDateRow = findRow(worksheet, 1, (value) => value.startsWith("Đồng Nai, ngày"));
+  worksheet.getCell(signatureDateRow, 1).value =
+    `Đồng Nai, ngày ${Number(todayDay)} Tháng ${Number(todayMonth)} năm ${todayYear}`;
+
+  for (let offset = 0; offset < deliveryColumnCount; offset++) {
+    const column = DELIVERY_START_COLUMN + offset;
+    const delivery = report.deliveries[offset];
+    worksheet.getCell(17, column).value = delivery?.number ?? null;
+    worksheet.getCell(18, column).value = delivery ? excelDate(delivery.date) : null;
+  }
+
+  for (let row = DATA_START_ROW; row <= dataEndRow; row++) {
+    for (let column = 1; column <= amountColumn; column++) {
+      worksheet.getCell(row, column).value = null;
+    }
+  }
+
+  for (const [index, row] of report.rows.entries()) {
+    const rowNumber = DATA_START_ROW + index;
+    worksheet.getCell(rowNumber, 1).value = row.code;
+    worksheet.getCell(rowNumber, 2).value = row.name;
+    for (let deliveryIndex = 0; deliveryIndex < report.deliveries.length; deliveryIndex++) {
+      const delivery = report.deliveries[deliveryIndex];
+      const quantity = row.quantities[delivery.id];
+      worksheet.getCell(rowNumber, DELIVERY_START_COLUMN + deliveryIndex).value =
+        quantity === undefined ? null : Number(quantity);
+    }
+    worksheet.getCell(rowNumber, totalQuantityColumn).value = Number(row.totalQuantity);
+    worksheet.getCell(rowNumber, priceColumn).value = row.price === null ? null : Number(row.price);
+    worksheet.getCell(rowNumber, amountColumn).value = row.amount === null ? null : Number(row.amount);
+  }
+
+  const totals = getSaleAmountTotals(report, vatRate);
+  const totalLabel = worksheet.getCell(totalRow, 1);
+  totalLabel.value = "Total";
+
+  for (let offset = 0; offset < deliveryColumnCount; offset++) {
+    const delivery = report.deliveries[offset];
+    const column = DELIVERY_START_COLUMN + offset;
+    const cell = worksheet.getCell(totalRow, column);
+    const result = delivery ? Number(totals.quantities[delivery.id] ?? 0) : 0;
+    cell.value = {
+      formula: sumFormula(column, DATA_START_ROW, dataEndRow),
+      result,
+    };
+  }
+
+  const totalQuantityCell = worksheet.getCell(totalRow, totalQuantityColumn);
+  totalQuantityCell.value = {
+    formula: sumFormula(totalQuantityColumn, DATA_START_ROW, dataEndRow),
+    result: Number(totals.totalQuantity),
+  };
+  const subtotalCell = worksheet.getCell(totalRow, amountColumn);
+  subtotalCell.value = {
+    formula: sumFormula(amountColumn, DATA_START_ROW, dataEndRow),
+    result: Number(totals.subTotal),
+  };
+
+  worksheet.getCell(vatRow, totalQuantityColumn).value = `${vatRate}% VAT:`;
+  worksheet.getCell(vatRow, amountColumn).value = {
+    formula: `${subtotalCell.address}*${vatRate / 100}`,
+    result: Number(totals.vat),
+  };
+  worksheet.getCell(grandTotalRow, totalQuantityColumn).value = "G. TOTAL:";
+  worksheet.getCell(grandTotalRow, amountColumn).value = {
+    formula: `${subtotalCell.address}+${worksheet.getCell(vatRow, amountColumn).address}`,
+    result: Number(totals.grandTotal),
+  };
+}
 
 export async function downloadSaleAmountExcel(
   reports: Record<SaleProductionLine, SaleAmountReport>,
   from: string,
   to: string,
   vatRate: SaleVatRate,
-  t: TFunction,
+  documentNumber: string,
 ) {
+  const response = await fetch("/documents/sale-amount-template.xlsx");
+  if (!response.ok) throw new Error("The sale amount template could not be loaded.");
+
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "Studio Admin";
-  workbook.created = new Date();
+  await workbook.xlsx.load(await response.arrayBuffer());
+
+  const templateWorksheet = workbook.getWorksheet(1);
+  if (!templateWorksheet) throw new Error("Worksheet missing from sale amount template.");
+
+  templateWorksheet.name = SALE_PRODUCTION_LINES[0].sheetName;
+  const templateModel = templateWorksheet.model as TemplateWorksheetModel;
+
+  for (let index = 1; index < SALE_PRODUCTION_LINES.length; index++) {
+    const productionLine = SALE_PRODUCTION_LINES[index];
+    const worksheet = workbook.addWorksheet(`template-${index}`);
+    const model: TemplateWorksheetModel = {
+      ...templateModel,
+      name: productionLine.sheetName,
+      mergeCells: templateModel.merges,
+    };
+    worksheet.model = model;
+  }
 
   for (const productionLine of SALE_PRODUCTION_LINES) {
-    const report = reports[productionLine.name];
-    const lastColumn = 6 + report.deliveries.length;
-    const worksheet = workbook.addWorksheet(productionLine.sheetName);
-    worksheet.views = [{ state: "frozen", ySplit: 5, xSplit: 3 }];
-    worksheet.columns = [
-      { width: 14 },
-      { width: 30 },
-      { width: 20 },
-      ...report.deliveries.map(() => ({ width: 18 })),
-      { width: 16 },
-      { width: 16 },
-      { width: 18 },
-    ];
-
-    worksheet.addRow([`${t("Sale Amount")} - ${productionLine.name}`]);
-    worksheet.mergeCells(1, 1, 1, lastColumn);
-    worksheet.getRow(1).font = { bold: true, size: 16 };
-    worksheet.addRow([t("Period"), `${from} - ${to}`]);
-    worksheet.mergeCells(2, 2, 2, lastColumn);
-    worksheet.addRow([]);
-
-    const voucherHeader = worksheet.addRow([
-      t("Code"),
-      t("Part name"),
-      t("Spec"),
-      ...report.deliveries.map((delivery) => delivery.number),
-      t("Total quantity"),
-      t("Price (VND)"),
-      t("Amount (VND)"),
-    ]);
-    const dateHeader = worksheet.addRow([
-      "",
-      "",
-      "",
-      ...report.deliveries.map((delivery) => excelDate(delivery.date)),
-      "",
-      "",
-      "",
-    ]);
-    for (const row of [voucherHeader, dateHeader]) {
-      row.font = { bold: true };
-      row.alignment = {
-        vertical: "middle",
-        horizontal: "center",
-        wrapText: true,
-      };
-    }
-    worksheet.mergeCells(4, 1, 5, 1);
-    worksheet.mergeCells(4, 2, 5, 2);
-    worksheet.mergeCells(4, 3, 5, 3);
-    worksheet.mergeCells(4, lastColumn - 2, 5, lastColumn - 2);
-    worksheet.mergeCells(4, lastColumn - 1, 5, lastColumn - 1);
-    worksheet.mergeCells(4, lastColumn, 5, lastColumn);
-
-    for (const row of report.rows) {
-      worksheet.addRow([
-        row.code,
-        row.name,
-        row.spec ?? "",
-        ...report.deliveries.map((delivery) =>
-          row.quantities[delivery.id] === undefined ? null : Number(row.quantities[delivery.id]),
-        ),
-        Number(row.totalQuantity),
-        row.price === null ? null : Number(row.price),
-        row.amount === null ? null : Number(row.amount),
-      ]);
-    }
-
-    if (report.rows.length === 0) {
-      worksheet.addRow([t("No finished products were issued in this period.")]);
-      worksheet.mergeCells(6, 1, 6, lastColumn);
-    }
-
-    for (let row = 6; row <= worksheet.rowCount; row++) {
-      for (let column = 4; column <= lastColumn - 2; column++) {
-        worksheet.getRow(row).getCell(column).numFmt = quantityFormat;
-      }
-      for (let column = lastColumn - 1; column <= lastColumn; column++) {
-        worksheet.getRow(row).getCell(column).numFmt = priceFormat;
-      }
-    }
-
-    if (report.rows.length > 0) {
-      const totals = getSaleAmountTotals(report, vatRate);
-      const subTotalRow = worksheet.addRow([
-        t("SUB TOTAL"),
-        ...Array.from({ length: lastColumn - 2 }, () => ""),
-        Number(totals.subTotal),
-      ]);
-      worksheet.mergeCells(subTotalRow.number, 1, subTotalRow.number, lastColumn - 1);
-      const subTotalCell = subTotalRow.getCell(lastColumn);
-      subTotalCell.value = {
-        formula: `SUM(${subTotalCell.address.replace(String(subTotalRow.number), "6")}:${subTotalCell.address.replace(
-          String(subTotalRow.number),
-          String(subTotalRow.number - 1),
-        )})`,
-        result: Number(totals.subTotal),
-      };
-
-      const vatRow = worksheet.addRow([
-        t("VAT"),
-        ...Array.from({ length: lastColumn - 3 }, () => ""),
-        vatRate / 100,
-        Number(totals.vat),
-      ]);
-      worksheet.mergeCells(vatRow.number, 1, vatRow.number, lastColumn - 2);
-      vatRow.getCell(lastColumn - 1).numFmt = "0%";
-      vatRow.getCell(lastColumn - 1).dataValidation = {
-        type: "list",
-        allowBlank: false,
-        formulae: ['"0%,5%,8%,10%"'],
-      };
-      vatRow.getCell(lastColumn).numFmt = priceFormat;
-      vatRow.getCell(lastColumn).value = {
-        formula: `${subTotalCell.address}*${vatRow.getCell(lastColumn - 1).address}`,
-        result: Number(totals.vat),
-      };
-
-      const grandTotalRow = worksheet.addRow([
-        t("G TOTAL"),
-        "",
-        "",
-        ...report.deliveries.map((delivery) => Number(totals.quantities[delivery.id])),
-        Number(totals.totalQuantity),
-        "",
-        Number(totals.grandTotal),
-      ]);
-      worksheet.mergeCells(grandTotalRow.number, 1, grandTotalRow.number, 3);
-      for (let column = 4; column <= lastColumn - 2; column++) {
-        const cell = grandTotalRow.getCell(column);
-        cell.value = {
-          formula: `SUM(${cell.address.replace(String(grandTotalRow.number), "6")}:${cell.address.replace(
-            String(grandTotalRow.number),
-            String(subTotalRow.number - 1),
-          )})`,
-          result: Number(cell.value),
-        };
-      }
-      grandTotalRow.getCell(lastColumn).value = {
-        formula: `${subTotalCell.address}+${vatRow.getCell(lastColumn).address}`,
-        result: Number(totals.grandTotal),
-      };
-      for (let row = subTotalRow.number; row <= worksheet.rowCount; row++) {
-        worksheet.getRow(row).font = { bold: true };
-        worksheet.getRow(row).getCell(lastColumn).numFmt = priceFormat;
-      }
-      for (let column = 4; column <= lastColumn - 2; column++) {
-        grandTotalRow.getCell(column).numFmt = quantityFormat;
-      }
-    }
+    const worksheet = workbook.getWorksheet(productionLine.sheetName);
+    if (!worksheet) throw new Error(`Worksheet missing for ${productionLine.name}.`);
+    populateWorksheet(worksheet, reports[productionLine.name], from, to, vatRate, documentNumber);
   }
 
   const buffer = await workbook.xlsx.writeBuffer();

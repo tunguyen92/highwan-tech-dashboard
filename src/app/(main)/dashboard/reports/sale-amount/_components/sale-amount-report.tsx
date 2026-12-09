@@ -46,10 +46,13 @@ export function SaleAmountReport() {
   async function exportExcel() {
     setExporting(true);
     try {
-      const reports = await unwrapAs<Record<SaleProductionLine, SaleAmountReportData>>(
-        saleAmountExportAction({ from, to }),
-      );
-      if (reports) await downloadSaleAmountExcel(reports, from, to, vatRate, t);
+      const exportData = await unwrapAs<{
+        reports: Record<SaleProductionLine, SaleAmountReportData>;
+        documentNumber: string;
+      }>(saleAmountExportAction({ from, to }));
+      if (exportData) {
+        await downloadSaleAmountExcel(exportData.reports, from, to, vatRate, exportData.documentNumber);
+      }
     } catch (error) {
       console.error("[sale amount xlsx export]", error);
       toast.error(t("Unable to create the Excel file."));

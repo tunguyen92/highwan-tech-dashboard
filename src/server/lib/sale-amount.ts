@@ -9,10 +9,36 @@ import {
   VOUCHER_TYPE,
 } from "@/lib/wms/constants";
 import type { SaleAmountReport } from "@/lib/wms/types";
+import { Counter } from "@/server/models/counter";
 import { Item } from "@/server/models/item";
 import { Voucher } from "@/server/models/voucher";
 
+import { vnPeriod } from "./decimal";
+
 const ReportDecimal = Decimal.clone({ precision: 150 });
+
+export async function nextSaleAmountDocumentNumber(date = new Date()) {
+  const period = vnPeriod(date);
+  const vietnamDate = new Date(date.getTime() + 7 * 3600_000);
+  const day = String(vietnamDate.getUTCDate()).padStart(2, "0");
+  const counterId = `SALE-AMOUNT-${period}-${day}`;
+  const update = { $inc: { seq: 1 } };
+
+  const counter = await (async () => {
+    try {
+      return await Counter.findOneAndUpdate({ _id: counterId }, update, {
+        upsert: true,
+        returnDocument: "after",
+      });
+    } catch (error) {
+      if (!(error && typeof error === "object" && "code" in error && error.code === 11000)) throw error;
+      return await Counter.findOneAndUpdate({ _id: counterId }, update, { returnDocument: "after" });
+    }
+  })();
+
+  if (!counter) throw new Error("SALE_AMOUNT_COUNTER_NOT_FOUND");
+  return `HW-${period.slice(5, 7)}${period.slice(0, 4)}-${String(counter.seq).padStart(2, "0")}`;
+}
 
 function emptyReport(productionLine: SaleProductionLine): SaleAmountReport {
   return {
