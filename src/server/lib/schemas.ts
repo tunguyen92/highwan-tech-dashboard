@@ -138,18 +138,19 @@ export const bomPageFilterSchema = bomFilterSchema.extend({
 });
 
 export const stockSummarySchema = z.object({ from: ymd, to: ymd, type: enumOf(ITEM_TYPE).optional() });
-const saleAmountDateRangeSchema = z.object({
+const reportDateRangeSchema = z.object({
   from: z.iso.date(),
   to: z.iso.date(),
 });
-export const saleAmountSchema = saleAmountDateRangeSchema
-  .extend({ productionLine: z.enum(SALE_PRODUCTION_LINE_NAMES) })
-  .refine((value) => value.from <= value.to, { path: ["to"], message: "End date must be on or after start date" });
-export const saleAmountExportSchema = saleAmountDateRangeSchema.refine((value) => value.from <= value.to, {
+const saleAmountPeriodSchema = z.object({ period: periodStr });
+export const saleAmountSchema = saleAmountPeriodSchema.extend({
+  productionLine: z.enum(SALE_PRODUCTION_LINE_NAMES),
+});
+export const saleAmountExportSchema = saleAmountPeriodSchema;
+export const purchaseSalesSchema = reportDateRangeSchema.refine((value) => value.from <= value.to, {
   path: ["to"],
   message: "End date must be on or after start date",
 });
-export const purchaseSalesSchema = saleAmountExportSchema;
 export const reconciliationSchema = z.object({
   period: periodStr,
   tolerancePercent: z.number().min(0).max(100).default(2),

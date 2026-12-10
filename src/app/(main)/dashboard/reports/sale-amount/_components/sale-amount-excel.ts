@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 
 import { SALE_PRODUCTION_LINES, type SaleProductionLine } from "@/lib/wms/constants";
-import { toYmd } from "@/lib/wms/format";
+import { saleAmountPeriodRange, toYmd } from "@/lib/wms/format";
 import { getSaleAmountTotals, type SaleVatRate } from "@/lib/wms/sale-amount";
 import type { SaleAmountReport } from "@/lib/wms/types";
 
@@ -158,6 +158,17 @@ function formatTemplateDate(value: string) {
   return value.split("-").reverse().join("/");
 }
 
+function replaceTemplateMonthYear(value: ExcelJS.CellValue, period: string, address: string) {
+  if (typeof value !== "string") throw new Error(`The sale amount template is missing text in ${address}.`);
+
+  const [, year, month] = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period) ?? [];
+  if (!year || !month) throw new Error("Invalid sale amount period.");
+
+  const datePattern = /(ngày\s+\d+\s+tháng\s+)\d+(\s+năm\s+)\d+/i;
+  if (!datePattern.test(value)) throw new Error(`The sale amount template date in ${address} is invalid.`);
+  return value.replace(datePattern, `$1${Number(month)}$2${year}`);
+}
+
 function excelDate(value: string) {
   const [year, month, day] = toYmd(value).split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day));
@@ -171,8 +182,7 @@ function sumFormula(column: number, firstRow: number, lastRow: number) {
 function populateWorksheet(
   worksheet: ExcelJS.Worksheet,
   report: SaleAmountReport,
-  from: string,
-  to: string,
+  period: string,
   vatRate: SaleVatRate,
   documentNumber: string,
 ) {
@@ -188,16 +198,17 @@ function populateWorksheet(
   const priceColumn = totalQuantityColumn + 1;
   const amountColumn = priceColumn + 1;
 
-  const today = toYmd(new Date()).split("-");
-  const [todayYear, todayMonth, todayDay] = today;
+  const { from, displayTo } = saleAmountPeriodRange(period, toYmd(new Date()));
   worksheet.getCell("A2").value = ` Số:\u00a0${documentNumber}`;
-  worksheet.getCell("A4").value =
-    ` Hôm nay, ngày  ${Number(todayDay)}  Tháng  ${Number(todayMonth)}  năm  ${todayYear} Tại văn phòng Công ty TNHH HIGHWAN TECH VIETNAM, chúng tôi gồm có: `;
+  worksheet.getCell("A4").value = replaceTemplateMonthYear(worksheet.getCell("A4").value, period, "A4");
   worksheet.getCell("A14").value =
-    `Đối chiếu công nợ từ ngày ${formatTemplateDate(from)} đến ngày ${formatTemplateDate(to)} cụ thể như sau:`;
+    `Đối chiếu công nợ từ ngày ${formatTemplateDate(from)} đến ngày ${formatTemplateDate(displayTo)} cụ thể như sau:`;
   const signatureDateRow = findRow(worksheet, 1, (value) => value.startsWith("Đồng Nai, ngày"));
-  worksheet.getCell(signatureDateRow, 1).value =
-    `Đồng Nai, ngày ${Number(todayDay)} Tháng ${Number(todayMonth)} năm ${todayYear}`;
+  worksheet.getCell(signatureDateRow, 1).value = replaceTemplateMonthYear(
+    worksheet.getCell(signatureDateRow, 1).value,
+    period,
+    worksheet.getCell(signatureDateRow, 1).address,
+  );
 
   for (let offset = 0; offset < deliveryColumnCount; offset++) {
     const column = DELIVERY_START_COLUMN + offset;
@@ -267,8 +278,7 @@ function populateWorksheet(
 
 export async function downloadSaleAmountExcel(
   reports: Record<SaleProductionLine, SaleAmountReport>,
-  from: string,
-  to: string,
+  period: string,
   vatRate: SaleVatRate,
   documentNumber: string,
 ) {
@@ -298,7 +308,7 @@ export async function downloadSaleAmountExcel(
   for (const productionLine of SALE_PRODUCTION_LINES) {
     const worksheet = workbook.getWorksheet(productionLine.sheetName);
     if (!worksheet) throw new Error(`Worksheet missing for ${productionLine.name}.`);
-    populateWorksheet(worksheet, reports[productionLine.name], from, to, vatRate, documentNumber);
+    populateWorksheet(worksheet, reports[productionLine.name], period, vatRate, documentNumber);
   }
 
   const buffer = await workbook.xlsx.writeBuffer();
@@ -308,7 +318,7 @@ export async function downloadSaleAmountExcel(
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `sale-amount_${from}_${to}.xlsx`;
+  link.download = `sale-amount_${period}.xlsx`;
   document.body.append(link);
   link.click();
   link.remove();

@@ -76,6 +76,20 @@ export const todayYmd = () => toYmd(new Date());
 export const currentPeriod = () => todayYmd().slice(0, 7);
 export const firstDayOfMonthYmd = () => `${currentPeriod()}-01`;
 
+export function saleAmountPeriodRange(period: string, asOf = todayYmd()) {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period);
+  if (!match) throw new Error("Invalid sale amount period.");
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const previousYear = month === 1 ? year - 1 : year;
+  const previousMonth = month === 1 ? 12 : month - 1;
+  const from = `${previousYear}-${String(previousMonth).padStart(2, "0")}-26`;
+  const to = `${match[1]}-${match[2]}-25`;
+
+  return { from, to, displayTo: asOf < to ? asOf : to };
+}
+
 /** 00:00 Vietnam time of a "YYYY-MM-DD" date, as a Date (serialized to ISO when sent to the server) */
 export const ymdToDate = (ymd: string) => new Date(`${ymd}T00:00:00+07:00`);
 

@@ -14,7 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useT } from "@/lib/i18n/provider";
 import { unwrap, unwrapAs } from "@/lib/wms/action-client";
 import { SALE_PRODUCTION_LINES, type SaleProductionLine } from "@/lib/wms/constants";
-import { firstDayOfMonthYmd, formatDate, formatPrice, formatQty, todayYmd } from "@/lib/wms/format";
+import { currentPeriod, formatDate, formatPrice, formatQty } from "@/lib/wms/format";
 import { getSaleAmountTotals, SALE_VAT_RATES, type SaleVatRate } from "@/lib/wms/sale-amount";
 import type { SaleAmountReport as SaleAmountReportData } from "@/lib/wms/types";
 import { saleAmountAction, saleAmountExportAction } from "@/server/actions/reports";
@@ -26,8 +26,7 @@ import { downloadSaleAmountExcel } from "./sale-amount-excel";
 
 export function SaleAmountReport() {
   const t = useT();
-  const [from, setFrom] = useState(firstDayOfMonthYmd());
-  const [to, setTo] = useState(todayYmd());
+  const [period, setPeriod] = useState(currentPeriod());
   const [productionLine, setProductionLine] = useState<SaleProductionLine>("BIDET");
   const [vatRate, setVatRate] = useState<SaleVatRate>(0);
   const [exporting, setExporting] = useState(false);
@@ -35,8 +34,8 @@ export function SaleAmountReport() {
   const { data, loading, refreshing, reload } = useCachedLoad(
     "sale-amount-report",
     "report",
-    () => unwrap(saleAmountAction({ from, to, productionLine })),
-    [from, to, productionLine],
+    () => unwrap(saleAmountAction({ period, productionLine })),
+    [period, productionLine],
   );
   const deliveries = data?.deliveries ?? [];
   const columns = 6 + deliveries.length;
@@ -49,9 +48,9 @@ export function SaleAmountReport() {
       const exportData = await unwrapAs<{
         reports: Record<SaleProductionLine, SaleAmountReportData>;
         documentNumber: string;
-      }>(saleAmountExportAction({ from, to }));
+      }>(saleAmountExportAction({ period }));
       if (exportData) {
-        await downloadSaleAmountExcel(exportData.reports, from, to, vatRate, exportData.documentNumber);
+        await downloadSaleAmountExcel(exportData.reports, period, vatRate, exportData.documentNumber);
       }
     } catch (error) {
       console.error("[sale amount xlsx export]", error);
@@ -79,12 +78,8 @@ export function SaleAmountReport() {
     >
       <div className="flex flex-wrap items-end gap-3 px-4">
         <Field className="w-40">
-          <FieldLabel htmlFor="sale-from">{t("From")}</FieldLabel>
-          <CalendarDatePicker id="sale-from" value={from} max={to} onChange={setFrom} />
-        </Field>
-        <Field className="w-40">
-          <FieldLabel htmlFor="sale-to">{t("To")}</FieldLabel>
-          <CalendarDatePicker id="sale-to" value={to} min={from} onChange={setTo} />
+          <FieldLabel htmlFor="sale-period">{t("Month")}</FieldLabel>
+          <CalendarDatePicker id="sale-period" type="month" value={period} max={currentPeriod()} onChange={setPeriod} />
         </Field>
         <Field className="w-52">
           <FieldLabel htmlFor="sale-production-line">{t("Production line")}</FieldLabel>

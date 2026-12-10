@@ -1,5 +1,6 @@
 "use server";
 
+import { saleAmountPeriodRange } from "@/lib/wms/format";
 import { run } from "@/server/lib/action";
 import { getOverview } from "@/server/lib/overview";
 import {
@@ -58,7 +59,8 @@ export async function purchaseSalesAction(input: unknown) {
 export async function saleAmountAction(input: unknown) {
   return run("sale-amount:read", async () => {
     const d = saleAmountSchema.parse(input);
-    const r = range(d.from, d.to);
+    const periodRange = saleAmountPeriodRange(d.period);
+    const r = range(periodRange.from, periodRange.to);
     return getSaleAmount(r.from, r.to, d.productionLine);
   });
 }
@@ -66,7 +68,8 @@ export async function saleAmountAction(input: unknown) {
 export async function saleAmountExportAction(input: unknown) {
   return run("sale-amount:read", async () => {
     const d = saleAmountExportSchema.parse(input);
-    const r = range(d.from, d.to);
+    const periodRange = saleAmountPeriodRange(d.period);
+    const r = range(periodRange.from, periodRange.to);
     const reports = await getSaleAmounts(r.from, r.to);
     const documentNumber = await nextSaleAmountDocumentNumber();
     return { reports, documentNumber };
