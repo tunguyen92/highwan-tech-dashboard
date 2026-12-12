@@ -245,10 +245,10 @@ export const vi: Record<string, string> = {
   "No data for this month.": "Không có số liệu trong tháng này.",
   "Requirement = (products received from production in the month, net of cancellations) * their direct active BOM.":
     "Nhu cầu = (hàng nhập từ sản xuất trong tháng, đã trừ phần hủy) * BOM trực tiếp đang áp dụng.",
-  'Actual usage comes from production issue vouchers. Sales and other issue vouchers are not counted as production usage. Legacy automatic BOM entries are still included. Items marked "Not reconciled" are ignored.':
-    'Tiêu hao thực tế lấy từ phiếu xuất sản xuất. Phiếu bán hàng và phiếu xuất khác không được tính là tiêu hao sản xuất. Các dòng BOM tự động từ dữ liệu cũ vẫn được tính. Mã đánh dấu "Không đối chiếu" bị bỏ qua.',
-  "Work in progress on the line at month end (materials issued but finished products not yet received) skews the figures temporarily and is made up the following month.":
-    "Hàng dở dang trên chuyền cuối tháng (đã xuất nguyên liệu nhưng chưa nhập thành phẩm) làm lệch số liệu tạm thời và được bù lại ở tháng sau.",
+  'Actual usage comes from the BOM component movements created with production receipts. Sales and other issue vouchers are not counted as production usage. Legacy production issue vouchers are still included. Items marked "Not reconciled" are ignored.':
+    'Tiêu hao thực tế lấy từ các biến động thành phần BOM của phiếu nhập sản xuất. Phiếu bán hàng và phiếu xuất khác không được tính là tiêu hao sản xuất. Các phiếu xuất sản xuất cũ vẫn được tính. Mã đánh dấu "Không đối chiếu" bị bỏ qua.',
+  "For each production receipt, direct component consumption and output receipt are posted atomically, so work in progress does not need a separate production issue voucher.":
+    "Với mỗi phiếu nhập sản xuất, tiêu hao thành phần trực tiếp và nhập đầu ra được ghi trong cùng giao dịch, nên không cần phiếu xuất sản xuất riêng cho hàng dở dang.",
   "If a BOM is changed mid-month, that month's figures are only approximate because the currently active version is used.":
     "Nếu định mức sửa giữa tháng, số liệu tháng đó chỉ mang tính tương đối vì dùng bản đang áp dụng hiện tại.",
   "General tolerance (%)": "Dung sai chung (%)",
@@ -291,6 +291,8 @@ export const vi: Record<string, string> = {
   "A follow-up draft cannot be created for this voucher type.": "Không thể tạo phiếu tiếp theo cho loại phiếu này.",
   "The confirmed voucher has no items allowed on the follow-up voucher.":
     "Phiếu đã xác nhận không có mã hàng phù hợp để chuyển sang phiếu tiếp theo.",
+  "Production issue vouchers are no longer supported. Use a production receipt.":
+    "Không còn hỗ trợ phiếu xuất sản xuất. Hãy dùng phiếu nhập từ sản xuất.",
   Preview: "Xem trước",
   Print: "In",
   "Download Excel": "Tải Excel",
@@ -325,6 +327,8 @@ export const vi: Record<string, string> = {
     "Thêm dòng hàng, tìm mã hàng và nhập số lượng thực nhập.",
   "Quantity for line {line}": "Số lượng dòng {line}",
   "Received items": "Mặt hàng nhập",
+  "Confirmation subtracts the direct BOM components from stock and adds these production outputs in the same transaction.":
+    "Khi xác nhận, hệ thống trừ các thành phần BOM trực tiếp và cộng đầu ra sản xuất vào kho trong cùng giao dịch.",
   "Items come from the catalog. Leave the quantity blank for items not included.":
     "Các mã hàng lấy từ danh mục có sẵn. Để trống số lượng đối với mã hàng không nhập.",
   "Enter a quantity for at least one item.": "Nhập số lượng cho ít nhất một mã hàng.",
@@ -358,8 +362,12 @@ export const vi: Record<string, string> = {
   "Confirm the voucher and post to the stock ledger?": "Xác nhận phiếu và ghi sổ kho?",
   "Stock is deducted only for the issued items and issuing more than the stock is not allowed. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.":
     "Hệ thống chỉ trừ các mặt hàng ghi trên phiếu và không cho xuất vượt tồn. Sau khi xác nhận không sửa được; nếu sai chỉ có thể hủy phiếu.",
-  "Only the received items are added to stock; production receipts do not automatically consume BOM components. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.":
-    "Chỉ cộng các mặt hàng nhập vào kho; phiếu nhập từ sản xuất không tự động tiêu hao thành phần BOM. Sau khi xác nhận không sửa được; nếu sai chỉ có thể hủy phiếu.",
+  "Production receipts subtract direct BOM components and add the outputs in one transaction. Other receipts only add their received items. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.":
+    "Phiếu nhập từ sản xuất trừ thành phần BOM trực tiếp và cộng đầu ra trong một giao dịch. Các loại phiếu nhập khác chỉ cộng mặt hàng nhập. Sau khi xác nhận không sửa được; nếu sai chỉ có thể hủy phiếu.",
+  "The direct BOM components will be subtracted and the received items added in one transaction. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.":
+    "Các thành phần BOM trực tiếp sẽ bị trừ và các mặt hàng nhập được cộng vào kho trong một giao dịch. Sau khi xác nhận không sửa được; nếu sai chỉ có thể hủy phiếu.",
+  "Only the received items are added to stock. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.":
+    "Chỉ cộng các mặt hàng nhận vào kho. Sau khi xác nhận không sửa được; nếu sai chỉ có thể hủy phiếu.",
   Replace: "Thay thế",
   "Delete this draft voucher?": "Xóa phiếu nháp này?",
   "The draft is deleted permanently. Stock is not affected.": "Phiếu nháp bị xóa vĩnh viễn. Không ảnh hưởng tồn kho.",
@@ -368,8 +376,8 @@ export const vi: Record<string, string> = {
     "Hệ thống ghi giao dịch đảo để hoàn tồn kho, lịch sử vẫn được giữ. Hủy phiếu nhập sẽ bị chặn nếu hàng đã được xuất đi.",
   "Receive raw materials from partners and finished products from production. A voucher only posts to the stock ledger once confirmed.":
     "Nhập nguyên liệu từ đối tác và nhập thành phẩm từ sản xuất. Phiếu chỉ ghi sổ kho khi được xác nhận.",
-  "Issue goods. Stock is reduced for only the explicitly issued items. Record production consumption on a production issue voucher; sales only deduct the finished products sold. Issuing more than the stock is not allowed.":
-    "Lập phiếu xuất hàng. Hệ thống chỉ trừ mặt hàng ghi trên phiếu. Tiêu hao sản xuất được ghi bằng phiếu xuất sản xuất; phiếu bán hàng chỉ trừ thành phẩm đã bán. Không cho xuất vượt tồn kho.",
+  "Issue goods. Production consumption is posted automatically on a production receipt; sales only deduct the finished products sold. Issuing more than the stock is not allowed.":
+    "Lập phiếu xuất hàng. Tiêu hao sản xuất được ghi tự động trên phiếu nhập từ sản xuất; phiếu bán hàng chỉ trừ thành phẩm đã bán. Không cho xuất vượt tồn kho.",
   "Search by voucher number...": "Tìm theo số phiếu...",
   "Create voucher": "Tạo phiếu",
   "No vouchers yet.": "Chưa có phiếu nào.",

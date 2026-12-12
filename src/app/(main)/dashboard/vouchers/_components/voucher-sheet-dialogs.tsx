@@ -35,7 +35,7 @@ export function VoucherSheetDialogs({
                 "Stock is deducted only for the issued items and issuing more than the stock is not allowed. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
               )
             : t(
-                "Only the received items are added to stock; production receipts do not automatically consume BOM components. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
+                "Production receipts subtract direct BOM components and add the outputs in one transaction. Other receipts only add their received items. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
               )
         }
         confirmLabel={t("Confirm")}

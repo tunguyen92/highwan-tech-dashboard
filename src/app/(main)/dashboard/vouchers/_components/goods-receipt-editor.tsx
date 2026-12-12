@@ -117,6 +117,8 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
 
   const status = loaded?.direction === "IN" ? loaded.status : "DRAFT";
   const editable = canWrite && status === "DRAFT" && (!currentId || loaded?.direction === "IN");
+  const hasFinishedProducts =
+    loaded?.type === "PRODUCTION_RECEIPT" && loaded.lines.some((line) => itemById.get(line.itemId)?.type === "PRODUCT");
 
   function changeType(next: VoucherType) {
     const nextRule = VOUCHER_RULES[next];
@@ -309,7 +311,7 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
                 {t("Confirm")}
               </Button>
             ) : null}
-            {status === "CONFIRMED" && type === "PRODUCTION_RECEIPT" && canWrite ? (
+            {status === "CONFIRMED" && hasFinishedProducts && canWrite ? (
               <Button
                 type="button"
                 variant="secondary"
@@ -377,6 +379,13 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
 
             <div className="flex flex-col gap-1">
               <h2 className="font-medium">{t("Received items")}</h2>
+              {type === "PRODUCTION_RECEIPT" ? (
+                <p className="text-muted-foreground text-sm">
+                  {t(
+                    "Confirmation subtracts the direct BOM components from stock and adds these production outputs in the same transaction.",
+                  )}
+                </p>
+              ) : null}
             </div>
 
             {editable ? (
@@ -479,9 +488,15 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title={t("Confirm the voucher and post to the stock ledger?")}
-        description={t(
-          "Only the received items are added to stock; production receipts do not automatically consume BOM components. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
-        )}
+        description={
+          type === "PRODUCTION_RECEIPT"
+            ? t(
+                "The direct BOM components will be subtracted and the received items added in one transaction. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
+              )
+            : t(
+                "Only the received items are added to stock. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
+              )
+        }
         confirmLabel={t("Confirm")}
         onConfirm={handleConfirm}
       />

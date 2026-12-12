@@ -34,7 +34,6 @@ import { useLoad } from "@/lib/wms/use-load";
 import {
   cancelVoucherAction,
   confirmVoucherAction,
-  createFollowupDraftAction,
   deleteDraftAction,
   getVoucherAction,
   saveDraftAction,
@@ -94,7 +93,6 @@ export function VoucherSheet({
   const [currentId, setCurrentId] = useState(voucherId);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [dialog, setDialog] = useState<VoucherSheetDialog>(null);
-  const [creatingFollowup, setCreatingFollowup] = useState(false);
   const form = useForm<VoucherSheetFormValues>({
     resolver: zodResolver(voucherSheetSchema),
     defaultValues: {
@@ -149,7 +147,9 @@ export function VoucherSheet({
   const itemById = new Map(items.map((item) => [item._id, item]));
   const pickerItems = items.filter((item) => item.isStocked && rule.allowed.includes(item.type));
   const typesOfDirection = (Object.keys(VOUCHER_RULES) as VoucherType[]).filter(
-    (type) => VOUCHER_RULES[type].direction === direction,
+    (voucherType) =>
+      VOUCHER_RULES[voucherType].direction === direction &&
+      (voucherType !== "EXPORT_PROCESSING" || loaded?.type === voucherType),
   );
 
   function patchLine(index: number, patch: Partial<VoucherSheetLine>) {
@@ -298,18 +298,6 @@ export function VoucherSheet({
     }
   }
 
-  async function handleCreateProductionReceipt() {
-    if (!currentId || creatingFollowup) return;
-    setCreatingFollowup(true);
-    try {
-      const result = await unwrapAs<{ id: string }>(
-        invalidateWmsAfter(createFollowupDraftAction(currentId), queryClient),
-      );
-      if (result) router.push(`/dashboard/vouchers/import/new?id=${encodeURIComponent(result.id)}`);
-    } finally {
-      setCreatingFollowup(false);
-    }
-  }
   return (
     <>
       <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -394,15 +382,6 @@ export function VoucherSheet({
                   onClick={() => router.push(`/dashboard/vouchers/export/new?id=${encodeURIComponent(currentId)}`)}
                 >
                   {t("Preview")}
-                </Button>
-              ) : null}
-              {status === "CONFIRMED" && type === "EXPORT_PROCESSING" && canWrite ? (
-                <Button
-                  variant="secondary"
-                  disabled={busy || creatingFollowup}
-                  onClick={() => void handleCreateProductionReceipt()}
-                >
-                  {t("Create production receipt")}
                 </Button>
               ) : null}
               <Button variant="outline" onClick={onClose}>

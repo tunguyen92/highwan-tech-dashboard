@@ -1,13 +1,24 @@
+import Decimal from "decimal.js";
 import mongoose, { type ClientSession, Types } from "mongoose";
 
-import { maxQuantityDecimalPlacesForUnit } from "@/lib/wms/constants";
+import { maxQuantityDecimalPlacesForUnit, VOUCHER_TYPE } from "@/lib/wms/constants";
+import { BOM_STATUS, Bom } from "@/server/models/bom";
 import { Counter } from "@/server/models/counter";
 import { Inventory } from "@/server/models/inventory";
 import { Item } from "@/server/models/item";
 import { type IStockTransaction, StockTransaction } from "@/server/models/stock-transaction";
 import { type IVoucher, VOUCHER_RULES, VOUCHER_STATUS, Voucher } from "@/server/models/voucher";
 
-import { decimalsOf, isPositive, negate, vnPeriod, vnYear } from "./decimal";
+import { explodeBom } from "./bom-explode";
+import { D, decimalsOf, isPositive, negate, vnPeriod, vnYear } from "./decimal";
+
+type VoucherMovement = {
+  lineNo: number;
+  itemId: Types.ObjectId;
+  itemCode: string;
+  direction: "IN" | "OUT";
+  quantity: Types.Decimal128;
+};
 
 /**
  * Updates stock and returns the balance after the movement.
@@ -54,6 +65,71 @@ export function productionVoucherNo(date: Date) {
   return `SX${iso.slice(0, 4)}${iso.slice(5, 7)}${iso.slice(8, 10)}${iso.slice(11, 13)}${iso.slice(14, 16)}${iso.slice(17, 19)}`;
 }
 
+async function productionMovements(
+  voucher: IVoucher,
+  session: ClientSession,
+): Promise<{ outputs: VoucherMovement[]; consumptions: VoucherMovement[] }> {
+  const outputById = new Map(
+    voucher.lines.map((line) => [String(line.itemId), { id: line.itemId, code: line.itemCode }]),
+  );
+  const boms = await Bom.find({
+    outputItemId: { $in: [...outputById.values()].map((item) => item.id) },
+    status: BOM_STATUS.ACTIVE,
+  })
+    .session(session)
+    .lean();
+  const bomByOutputId = new Map(boms.map((bom) => [String(bom.outputItemId), bom]));
+  for (const output of outputById.values()) {
+    if (!bomByOutputId.has(String(output.id))) throw new Error(`BOM_NOT_FOUND:${output.code}`);
+  }
+
+  const needsByItemId = new Map<string, Decimal>();
+  for (const line of voucher.lines) {
+    const needs = await explodeBom(line.itemId, line.quantity.toString(), {
+      directOnly: true,
+      includeIntermediate: true,
+      session,
+    });
+    for (const [itemId, need] of needs) {
+      needsByItemId.set(itemId, (needsByItemId.get(itemId) ?? new Decimal(0)).plus(need.norm));
+    }
+  }
+
+  const componentItems = await Item.find({ _id: { $in: [...needsByItemId.keys()] } }).session(session);
+  const componentById = new Map(componentItems.map((item) => [String(item._id), item]));
+  for (const [itemId, quantity] of needsByItemId) {
+    const item = componentById.get(itemId);
+    if (!item) throw new Error(`ITEM_NOT_FOUND:${itemId}`);
+    if (!item.isActive) throw new Error(`BOM_ITEM_INACTIVE:${item.code}`);
+    const places = maxQuantityDecimalPlacesForUnit(item.unit);
+    needsByItemId.set(itemId, quantity.toDecimalPlaces(places, Decimal.ROUND_UP));
+  }
+
+  const consumptions = [...needsByItemId]
+    .map(([itemId, quantity], index) => {
+      const item = componentById.get(itemId);
+      if (!item) throw new Error(`ITEM_NOT_FOUND:${itemId}`);
+      return {
+        lineNo: voucher.lines.length + index + 1,
+        itemId: item._id,
+        itemCode: item.code,
+        direction: "OUT" as const,
+        quantity: D(quantity.toString()),
+      };
+    })
+    .sort((a, b) => a.itemCode.localeCompare(b.itemCode));
+
+  const outputs = voucher.lines.map((line) => ({
+    lineNo: line.lineNo,
+    itemId: line.itemId,
+    itemCode: line.itemCode,
+    direction: "IN" as const,
+    quantity: line.quantity,
+  }));
+
+  return { outputs, consumptions };
+}
+
 /** Confirms a voucher: posts to the stock ledger in a single transaction */
 export async function confirmVoucher(voucherId: string, userId: string) {
   const session = await mongoose.startSession();
@@ -69,6 +145,7 @@ export async function confirmVoucher(voucherId: string, userId: string) {
       );
       if (!v) throw new Error("VOUCHER_NOT_DRAFT");
       if (v.lines.length === 0) throw new Error("VOUCHER_EMPTY");
+      if (v.type === VOUCHER_TYPE.EXPORT_PROCESSING) throw new Error("VOUCHER_TYPE_DEPRECATED");
 
       const rule = VOUCHER_RULES[v.type];
 
@@ -102,16 +179,23 @@ export async function confirmVoucher(voucherId: string, userId: string) {
       if (!voucherNo) throw new Error("VOUCHER_NUMBER_MISSING");
       await v.save({ session });
 
-      // Process in itemId order so concurrent vouchers touch items in the same order (fewer write conflicts)
-      const movements = v.lines
-        .map((line) => ({
-          lineNo: line.lineNo,
-          itemId: line.itemId,
-          itemCode: line.itemCode,
-          quantity: line.quantity,
-          direction: rule.direction,
-        }))
-        .sort((a, b) => String(a.itemId).localeCompare(String(b.itemId)) || a.lineNo - b.lineNo);
+      const movements: VoucherMovement[] =
+        v.type === VOUCHER_TYPE.PRODUCTION_RECEIPT
+          ? await productionMovements(v, session).then(({ outputs, consumptions }) => [...consumptions, ...outputs])
+          : v.lines.map((line) => ({
+              lineNo: line.lineNo,
+              itemId: line.itemId,
+              itemCode: line.itemCode,
+              direction: rule.direction,
+              quantity: line.quantity,
+            }));
+      movements.sort(
+        (a, b) =>
+          String(a.itemId).localeCompare(String(b.itemId)) ||
+          (a.direction === "OUT" ? 0 : 1) - (b.direction === "OUT" ? 0 : 1) ||
+          a.lineNo - b.lineNo,
+      );
+
       const txs: Partial<IStockTransaction>[] = [];
       for (const l of movements) {
         const balance = await applyMovement(
@@ -151,8 +235,8 @@ export async function confirmVoucher(voucherId: string, userId: string) {
 
 /**
  * Cancels a confirmed voucher: writes REVERSAL transactions, history is never deleted.
- * - Cancelling an import subtracts the stock again => fails with INSUFFICIENT_STOCK_FOR_CANCEL if the goods were already issued.
- * - Cancelling an export adds the stock back.
+ * - Reverses every movement created by the voucher, including BOM component consumption on production receipts.
+ * - Fails with INSUFFICIENT_STOCK_FOR_CANCEL when reversing an IN would make stock negative.
  * - Reversals are dated on the CANCELLATION date (already-reported past periods are not altered).
  */
 export async function cancelVoucher(voucherId: string, userId: string, reason: string) {

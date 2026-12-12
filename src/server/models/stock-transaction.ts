@@ -43,7 +43,7 @@ const StockTransactionSchema = new Schema<IStockTransaction>(
   { timestamps: { createdAt: true, updatedAt: false } },
 );
 
-// Prevents duplicate ledger writes: each voucher line has one POST and at most one REVERSAL
+// Prevents duplicate ledger writes: each voucher movement has one POST and at most one REVERSAL
 StockTransactionSchema.index({ voucherId: 1, lineNo: 1, kind: 1 }, { unique: true });
 // A transaction can only be reversed once
 StockTransactionSchema.index(

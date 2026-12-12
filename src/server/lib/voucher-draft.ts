@@ -1,4 +1,5 @@
 import { maxQuantityDecimalPlacesForUnit, type VoucherIssueReason, type VoucherRemarkUnit } from "@/lib/wms/constants";
+import { BOM_STATUS, Bom } from "@/server/models/bom";
 import { Item } from "@/server/models/item";
 import { VOUCHER_RULES, VOUCHER_STATUS, Voucher, type VoucherType } from "@/server/models/voucher";
 
@@ -25,6 +26,7 @@ export type DraftInput = {
 async function build(input: DraftInput) {
   const rule = VOUCHER_RULES[input.type];
   if (!rule) throw new Error("VOUCHER_TYPE_INVALID");
+  if (input.type === "EXPORT_PROCESSING") throw new Error("VOUCHER_TYPE_DEPRECATED");
 
   const ids = input.lines.map((l) => l.itemId);
   if (new Set(ids).size !== ids.length) throw new Error("VOUCHER_DUPLICATE_ITEM");
@@ -63,6 +65,19 @@ async function build(input: DraftInput) {
       note: l.note,
     };
   });
+  if (input.type === "PRODUCTION_RECEIPT") {
+    const outputIds = lines.map((line) => line.itemId);
+    const activeBoms = await Bom.find({
+      outputItemId: { $in: outputIds },
+      status: BOM_STATUS.ACTIVE,
+    })
+      .select("outputItemId")
+      .lean();
+    const activeOutputIds = new Set(activeBoms.map((bom) => String(bom.outputItemId)));
+    for (const line of lines) {
+      if (!activeOutputIds.has(String(line.itemId))) throw new Error(`BOM_NOT_FOUND:${line.itemCode}`);
+    }
+  }
 
   return {
     type: input.type,
@@ -106,12 +121,7 @@ export async function createFollowupDraftVoucher(sourceVoucherId: string, userId
   const source = await Voucher.findById(sourceVoucherId).lean();
   if (!source || source.status !== VOUCHER_STATUS.CONFIRMED) throw new Error("VOUCHER_NOT_CONFIRMED");
 
-  const targetType: VoucherType | null =
-    source.type === "EXPORT_PROCESSING"
-      ? "PRODUCTION_RECEIPT"
-      : source.type === "PRODUCTION_RECEIPT"
-        ? "EXPORT_PRODUCT"
-        : null;
+  const targetType: VoucherType | null = source.type === "PRODUCTION_RECEIPT" ? "EXPORT_PRODUCT" : null;
   if (!targetType) throw new Error("VOUCHER_FOLLOW_UP_INVALID");
 
   const sourceItems = await Item.find({ _id: { $in: source.lines.map((line) => line.itemId) } }).lean();

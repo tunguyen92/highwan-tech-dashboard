@@ -195,7 +195,7 @@ export type ReconStatus = "OVER" | "NO_NORM" | "UNDER" | "OK";
 /**
  * Monthly norm reconciliation ("YYYY-MM", Vietnam time):
  * - Products received from production in the month x their direct ACTIVE BOM => theoretical requirement
- * - Compared with production issue vouchers, plus legacy automatic BOM entries, net of cancellations
+ * - Compared with BOM component movements posted by production receipts, plus legacy production issue vouchers
  * * Items with excludeFromReconciliation are skipped.
  */
 export async function getMonthlyReconciliation(period: string, defaultTolerancePercent = 2, onlyAbnormal = false) {

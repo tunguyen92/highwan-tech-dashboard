@@ -189,12 +189,12 @@ export function ReconciliationReport() {
         </li>
         <li>
           {t(
-            'Actual usage comes from production issue vouchers. Sales and other issue vouchers are not counted as production usage. Legacy automatic BOM entries are still included. Items marked "Not reconciled" are ignored.',
+            'Actual usage comes from the BOM component movements created with production receipts. Sales and other issue vouchers are not counted as production usage. Legacy production issue vouchers are still included. Items marked "Not reconciled" are ignored.',
           )}
         </li>
         <li>
           {t(
-            "Work in progress on the line at month end (materials issued but finished products not yet received) skews the figures temporarily and is made up the following month.",
+            "For each production receipt, direct component consumption and output receipt are posted atomically, so work in progress does not need a separate production issue voucher.",
           )}
         </li>
         <li>

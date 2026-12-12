@@ -24,6 +24,7 @@ const MESSAGES: Record<string, string> = {
   VOUCHER_NOT_EDITABLE: "Only draft vouchers can be edited or deleted.",
   VOUCHER_FOLLOW_UP_INVALID: "A follow-up draft cannot be created for this voucher type.",
   VOUCHER_FOLLOW_UP_NO_ITEMS: "The confirmed voucher has no items allowed on the follow-up voucher.",
+  VOUCHER_TYPE_DEPRECATED: "Production issue vouchers are no longer supported. Use a production receipt.",
   VOUCHER_EMPTY: "The voucher has no lines.",
   VOUCHER_DUPLICATE_ITEM: "The voucher contains a duplicate item.",
   VOUCHER_TYPE_INVALID: "Invalid voucher type.",

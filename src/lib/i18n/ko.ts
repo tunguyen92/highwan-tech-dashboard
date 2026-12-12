@@ -242,10 +242,10 @@ export const ko: Record<string, string> = {
   "No data for this month.": "이번 달 데이터가 없습니다.",
   "Requirement = (products received from production in the month, net of cancellations) * their direct active BOM.":
     "소요량 = (해당 월 생산 입고 제품 - 취소분) × 직접 활성 BOM",
-  'Actual usage comes from production issue vouchers. Sales and other issue vouchers are not counted as production usage. Legacy automatic BOM entries are still included. Items marked "Not reconciled" are ignored.':
-    '실제 사용량은 생산 출고 전표에서 계산합니다. 판매 및 기타 출고 전표는 생산 사용량으로 계산하지 않습니다. 기존 자동 BOM 항목은 계속 포함하며, "대사 제외" 품목은 무시합니다.',
-  "Work in progress on the line at month end (materials issued but finished products not yet received) skews the figures temporarily and is made up the following month.":
-    "월말 재공품(자재는 출고되었지만 완제품은 아직 입고되지 않은 상태)으로 인해 수치가 일시적으로 달라질 수 있으며 다음 달에 조정됩니다.",
+  'Actual usage comes from the BOM component movements created with production receipts. Sales and other issue vouchers are not counted as production usage. Legacy production issue vouchers are still included. Items marked "Not reconciled" are ignored.':
+    '실제 사용량은 생산 입고 전표에서 생성된 BOM 구성품 이동에서 계산합니다. 판매 및 기타 출고 전표는 생산 사용량으로 계산하지 않습니다. 기존 생산 출고 전표는 계속 포함하며 "대사 제외" 품목은 무시합니다.',
+  "For each production receipt, direct component consumption and output receipt are posted atomically, so work in progress does not need a separate production issue voucher.":
+    "각 생산 입고 전표에서 직접 구성품 소비와 산출물 입고가 한 거래로 기록되므로 재공품에 별도 생산 출고 전표가 필요하지 않습니다.",
   "If a BOM is changed mid-month, that month's figures are only approximate because the currently active version is used.":
     "월중 BOM이 변경되면 현재 활성 버전을 사용하므로 해당 월의 수치는 대략적인 값입니다.",
   "General tolerance (%)": "일반 허용오차(%)",
@@ -288,6 +288,8 @@ export const ko: Record<string, string> = {
   "A follow-up draft cannot be created for this voucher type.": "이 전표 유형에는 후속 초안을 만들 수 없습니다.",
   "The confirmed voucher has no items allowed on the follow-up voucher.":
     "확정된 전표에 후속 전표에서 허용되는 품목이 없습니다.",
+  "Production issue vouchers are no longer supported. Use a production receipt.":
+    "생산 출고 전표는 더 이상 지원되지 않습니다. 생산 입고 전표를 사용하세요.",
   Preview: "미리보기",
   Print: "인쇄",
   "Download Excel": "Excel 다운로드",
@@ -322,6 +324,8 @@ export const ko: Record<string, string> = {
     "품목 행을 추가하고 품목을 검색한 후 입고 수량을 입력하세요.",
   "Quantity for line {line}": "{line}번 행 수량",
   "Received items": "입고 품목",
+  "Confirmation subtracts the direct BOM components from stock and adds these production outputs in the same transaction.":
+    "확정하면 직접 BOM 구성품을 재고에서 차감하고 이 생산 산출물을 같은 거래에서 추가합니다.",
   "Items come from the catalog. Leave the quantity blank for items not included.":
     "품목은 카탈로그에서 제공됩니다. 포함하지 않는 품목의 수량은 비워 두세요.",
   "Enter a quantity for at least one item.": "하나 이상의 품목 수량을 입력하세요.",
@@ -356,8 +360,12 @@ export const ko: Record<string, string> = {
   "Confirm the voucher and post to the stock ledger?": "전표를 확정하고 재고 원장에 반영하시겠습니까?",
   "Stock is deducted only for the issued items and issuing more than the stock is not allowed. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.":
     "출고 품목만 재고에서 차감되며 보유량보다 많이 출고할 수 없습니다. 확정된 전표는 편집할 수 없으며 잘못된 경우 취소만 가능합니다.",
-  "Only the received items are added to stock; production receipts do not automatically consume BOM components. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.":
-    "입고 품목만 재고에 추가되며 생산 입고 시 BOM 구성품이 자동 소비되지 않습니다. 확정된 전표는 편집할 수 없으며 잘못된 경우 취소만 가능합니다.",
+  "Production receipts subtract direct BOM components and add the outputs in one transaction. Other receipts only add their received items. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.":
+    "생산 입고 전표는 직접 BOM 구성품을 차감하고 산출물을 같은 거래에서 추가합니다. 다른 입고 전표는 입고 품목만 추가합니다. 확정된 전표는 편집할 수 없으며 잘못된 경우 취소만 가능합니다.",
+  "The direct BOM components will be subtracted and the received items added in one transaction. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.":
+    "직접 BOM 구성품을 차감하고 입고 품목을 같은 거래에서 추가합니다. 확정된 전표는 편집할 수 없으며 잘못된 경우 취소만 가능합니다.",
+  "Only the received items are added to stock. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.":
+    "입고 품목만 재고에 추가합니다. 확정된 전표는 편집할 수 없으며 잘못된 경우 취소만 가능합니다.",
   Replace: "교체",
   "Delete this draft voucher?": "이 전표 초안을 삭제하시겠습니까?",
   "The draft is deleted permanently. Stock is not affected.": "초안은 영구 삭제됩니다. 재고에는 영향이 없습니다.",
@@ -366,8 +374,8 @@ export const ko: Record<string, string> = {
     "시스템은 재고를 복원하는 반대 거래를 기록하고 이력을 보존합니다. 입고된 상품이 이미 출고된 경우 해당 입고를 취소할 수 없습니다.",
   "Receive raw materials from partners and finished products from production. A voucher only posts to the stock ledger once confirmed.":
     "거래처에서 원자재를 입고하고 생산에서 완제품을 입고합니다. 전표는 확정된 경우에만 재고 원장에 반영됩니다.",
-  "Issue goods. Stock is reduced for only the explicitly issued items. Record production consumption on a production issue voucher; sales only deduct the finished products sold. Issuing more than the stock is not allowed.":
-    "출고 전표를 작성합니다. 전표에 명시된 품목만 차감됩니다. 생산 소비는 생산 출고 전표에 기록하고 판매 출고는 판매된 완제품만 차감합니다. 재고보다 많이 출고할 수 없습니다.",
+  "Issue goods. Production consumption is posted automatically on a production receipt; sales only deduct the finished products sold. Issuing more than the stock is not allowed.":
+    "출고 전표를 작성합니다. 생산 소비는 생산 입고 전표에 자동 기록되며 판매 출고는 판매된 완제품만 차감합니다. 재고보다 많이 출고할 수 없습니다.",
   "Search by voucher number...": "전표 번호로 검색...",
   "Create voucher": "전표 만들기",
   "No vouchers yet.": "전표가 없습니다.",

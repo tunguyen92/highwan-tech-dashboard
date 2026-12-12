@@ -23,12 +23,7 @@ import {
 import { todayYmd, toYmd, ymdToDate } from "@/lib/wms/format";
 import type { VoucherDTO } from "@/lib/wms/types";
 import { useLoad } from "@/lib/wms/use-load";
-import {
-  confirmVoucherAction,
-  createFollowupDraftAction,
-  getVoucherAction,
-  saveDraftAction,
-} from "@/server/actions/vouchers";
+import { confirmVoucherAction, getVoucherAction, saveDraftAction } from "@/server/actions/vouchers";
 
 import { ConfirmDialog } from "../../_components/wms/confirm-dialogs";
 import { type PastedRow, PasteLinesDialog } from "../../_components/wms/paste-lines-dialog";
@@ -52,7 +47,6 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
   const nextKey = useRef(1);
   const [currentId, setCurrentId] = useState(voucherId);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [creatingFollowup, setCreatingFollowup] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
   const form = useForm<VoucherDocumentFormValues>({
     resolver: zodResolver(voucherDocumentFormSchema),
@@ -105,7 +99,9 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
   const itemById = new Map(items.map((item) => [item._id, item]));
   const rule = VOUCHER_RULES[type];
   const types = (Object.keys(VOUCHER_RULES) as VoucherType[]).filter(
-    (voucherType) => VOUCHER_RULES[voucherType].direction === direction,
+    (voucherType) =>
+      VOUCHER_RULES[voucherType].direction === direction &&
+      (voucherType !== "EXPORT_PROCESSING" || loaded?.type === voucherType),
   );
   const pickerItems = items.filter((item) => item.isStocked && rule.allowed.includes(item.type));
   const status = loaded?.direction === direction ? loaded.status : "DRAFT";
@@ -251,19 +247,6 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
     )();
   }
 
-  async function handleCreateProductionReceipt() {
-    if (!currentId || creatingFollowup) return;
-    setCreatingFollowup(true);
-    try {
-      const result = await unwrapAs<{ id: string }>(
-        invalidateWmsAfter(createFollowupDraftAction(currentId), queryClient),
-      );
-      if (result) router.push(`/dashboard/vouchers/import/new?id=${encodeURIComponent(result.id)}`);
-    } finally {
-      setCreatingFollowup(false);
-    }
-  }
-
   function printDocument() {
     window.print();
   }
@@ -359,16 +342,6 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
                 {t("Confirm")}
               </Button>
             ) : null}
-            {loaded?.status === "CONFIRMED" && loaded.type === "EXPORT_PROCESSING" && canWrite ? (
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={busy || creatingFollowup}
-                onClick={() => void handleCreateProductionReceipt()}
-              >
-                {t("Create production receipt")}
-              </Button>
-            ) : null}
           </div>
         </div>
 
@@ -413,15 +386,9 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title={t("Confirm the voucher and post to the stock ledger?")}
-        description={
-          direction === "OUT"
-            ? t(
-                "Stock is deducted only for the issued items and issuing more than the stock is not allowed. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
-              )
-            : t(
-                "Only the received items are added to stock; production receipts do not automatically consume BOM components. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
-              )
-        }
+        description={t(
+          "Stock is deducted only for the issued items and issuing more than the stock is not allowed. A confirmed voucher cannot be edited; if it is wrong you can only cancel it.",
+        )}
         confirmLabel={t("Confirm")}
         onConfirm={handleConfirm}
       />
