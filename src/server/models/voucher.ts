@@ -41,6 +41,8 @@ export interface IVoucher {
   voucherDate: Date; // Business date
   period: string; // "2026-10" (Vietnam time), used for monthly reports
   batchNote?: string; // Free-text batch reference, so it can be upgraded to production orders later
+  productionOrderId?: Types.ObjectId;
+  productionConsumptions?: { itemId: Types.ObjectId; itemCode: string; quantity: Types.Decimal128 }[];
   productionRef?: { productId: Types.ObjectId; productCode: string; productName: string; quantity: Types.Decimal128 };
   lines: IVoucherLine[];
   note?: string;
@@ -71,6 +73,15 @@ const LineSchema = new Schema<IVoucherLine>(
   { _id: false },
 );
 
+const ProductionConsumptionSchema = new Schema(
+  {
+    itemId: { type: Schema.Types.ObjectId, ref: "Item", required: true },
+    itemCode: { type: String, required: true },
+    quantity: { type: Schema.Types.Decimal128, required: true },
+  },
+  { _id: false },
+);
+
 const VoucherSchema = new Schema<IVoucher>(
   {
     voucherNo: { type: String },
@@ -82,6 +93,8 @@ const VoucherSchema = new Schema<IVoucher>(
     voucherDate: { type: Date, required: true },
     period: { type: String, required: true },
     batchNote: { type: String, trim: true },
+    productionOrderId: { type: Schema.Types.ObjectId, ref: "ProductionOrder" },
+    productionConsumptions: { type: [ProductionConsumptionSchema], default: undefined },
     productionRef: {
       type: new Schema(
         {
@@ -112,11 +125,17 @@ VoucherSchema.pre("validate", function () {
   const ids = this.lines.map((l) => String(l.itemId));
   if (new Set(ids).size !== ids.length) throw new Error("VOUCHER_DUPLICATE_ITEM");
   if (this.type !== VOUCHER_TYPE.PRODUCTION_RECEIPT) this.productionRef = undefined;
+  if (!this.productionOrderId) {
+    this.productionConsumptions = undefined;
+  } else if (this.type !== VOUCHER_TYPE.PRODUCTION_RECEIPT) {
+    this.productionConsumptions = undefined;
+  }
   if (this.status === VOUCHER_STATUS.CANCELLED && !this.cancelReason) throw new Error("CANCEL_REASON_REQUIRED");
 });
 
 VoucherSchema.index({ voucherNo: 1 }, { unique: true, partialFilterExpression: { voucherNo: { $type: "string" } } });
 VoucherSchema.index({ type: 1, voucherDate: -1, status: 1 });
 VoucherSchema.index({ period: 1, type: 1, status: 1 });
+VoucherSchema.index({ productionOrderId: 1, status: 1, voucherDate: -1 });
 
 export const Voucher: Model<IVoucher> = models.Voucher || model<IVoucher>("Voucher", VoucherSchema);

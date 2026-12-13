@@ -3,7 +3,7 @@ import { type Model, model, models, Schema, Types } from "mongoose";
 export interface IInventory {
   _id: Types.ObjectId;
   itemId: Types.ObjectId;
-  onHand: Types.Decimal128; // Current stock. Never negative (guaranteed by the $gte condition when subtracting)
+  onHand: Types.Decimal128; // Current stock. Negative balances are allowed.
   updatedAt: Date;
 }
 

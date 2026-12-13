@@ -84,6 +84,7 @@ export const BOM_STATUS_LABEL: Record<BomStatus, string> = {
 export const VOUCHER_TYPE = {
   IMPORT_MATERIAL: "IMPORT_MATERIAL",
   IMPORT_OTHER: "IMPORT_OTHER",
+  PRODUCTION_RETURN: "PRODUCTION_RETURN",
   PRODUCTION_RECEIPT: "PRODUCTION_RECEIPT",
   EXPORT_PRODUCT: "EXPORT_PRODUCT",
   EXPORT_PROCESSING: "EXPORT_PROCESSING",
@@ -93,6 +94,7 @@ export type VoucherType = (typeof VOUCHER_TYPE)[keyof typeof VOUCHER_TYPE];
 
 export const VOUCHER_TYPE_LABEL: Record<VoucherType, string> = {
   IMPORT_MATERIAL: "Receive raw materials",
+  PRODUCTION_RETURN: "Return from production",
   PRODUCTION_RECEIPT: "Receive from production",
   IMPORT_OTHER: "Other receipt",
   EXPORT_PRODUCT: "Sale issue",
@@ -118,6 +120,7 @@ export const VOUCHER_RULES: Record<
   { direction: "IN" | "OUT"; allowed: ItemType[]; prefix: "PN" | "PX" | "SX" }
 > = {
   IMPORT_MATERIAL: { direction: "IN", allowed: ["MATERIAL"], prefix: "PN" },
+  PRODUCTION_RETURN: { direction: "IN", allowed: ["MATERIAL", "SEMI", "PRODUCT"], prefix: "PN" },
   PRODUCTION_RECEIPT: {
     direction: "IN",
     allowed: ["SEMI", "PRODUCT"],
@@ -150,4 +153,21 @@ export const ROLE_LABEL: Record<Role, string> = {
   MANAGER: "Manager",
   STOREKEEPER: "Storekeeper",
   VIEWER: "Viewer",
+};
+
+export const PRODUCTION_ORDER_STATUS = {
+  PLANNED: "PLANNED",
+  RUNNING: "RUNNING",
+  PAUSED: "PAUSED",
+  COMPLETED: "COMPLETED",
+  CANCELLED: "CANCELLED",
+} as const;
+export type ProductionOrderStatus = (typeof PRODUCTION_ORDER_STATUS)[keyof typeof PRODUCTION_ORDER_STATUS];
+
+export const PRODUCTION_ORDER_STATUS_LABEL: Record<ProductionOrderStatus, string> = {
+  PLANNED: "Planned",
+  RUNNING: "In production",
+  PAUSED: "Paused",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
 };

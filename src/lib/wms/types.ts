@@ -1,6 +1,7 @@
 import type {
   BomStatus,
   ItemType,
+  ProductionOrderStatus,
   Role,
   SaleProductionLine,
   VoucherIssueReason,
@@ -35,6 +36,8 @@ export type StockRow = {
   type: ItemType;
   productionLine?: string;
   onHand: string;
+  wipQuantity: string;
+  finalStock: string;
   previousMonthOnHand: string;
   minStock: string;
   isLow: boolean;
@@ -154,6 +157,55 @@ export type VoucherLineDTO = {
   note?: string;
 };
 
+export type ProductionOrderMaterialDTO = {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  unit: string;
+  plannedQuantity: string;
+  issuedQuantity: string;
+  returnedQuantity: string;
+  consumedQuantity: string;
+  wipQuantity: string;
+};
+
+export type ProductionOrderVoucherDTO = {
+  _id: string;
+  voucherNo?: string;
+  type: VoucherType;
+  status: VoucherStatus;
+  voucherDate: string;
+  lineCount: number;
+};
+
+export type ProductionOrderDTO = {
+  _id: string;
+  orderNo: string;
+  productId: string;
+  productCode: string;
+  productName: string;
+  productionLine?: string;
+  unit: string;
+  plannedQuantity: string;
+  completedQuantity: string;
+  remainingQuantity: string;
+  status: ProductionOrderStatus;
+  bomId: string;
+  bomVersion: number;
+  materials: ProductionOrderMaterialDTO[];
+  vouchers: ProductionOrderVoucherDTO[];
+  note?: string;
+  pauseReason?: string;
+  cancelReason?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ProductionOrderListRow = Omit<ProductionOrderDTO, "materials" | "vouchers" | "bomId"> & {
+  materialCount: number;
+  wipLineCount: number;
+};
+
 export type VoucherDTO = {
   _id: string;
   voucherNo?: string;
@@ -182,6 +234,13 @@ export type SummaryRow = {
   opening: string;
   in: string;
   out: string;
+  purchased: string;
+  sold: string;
+  productionIssue: string;
+  productionReturn: string;
+  productionReceipt: string;
+  otherIn: string;
+  otherOut: string;
   closing: string;
 };
 

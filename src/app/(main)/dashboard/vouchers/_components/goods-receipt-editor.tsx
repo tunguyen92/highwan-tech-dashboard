@@ -102,7 +102,9 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
     [currentId],
   );
   const types = (Object.keys(VOUCHER_RULES) as VoucherType[]).filter(
-    (voucherType) => VOUCHER_RULES[voucherType].direction === "IN",
+    (voucherType) =>
+      VOUCHER_RULES[voucherType].direction === "IN" &&
+      (voucherType !== "PRODUCTION_RETURN" || loaded?.type === voucherType),
   );
 
   useEffect(() => {

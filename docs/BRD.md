@@ -53,8 +53,8 @@ _Vấn đề hiện tại (giả định từ yêu cầu ban đầu, cần xác 
 | Nhiều đối tác / khách hàng, nhà cung cấp     | Chỉ có 1 đối tác                                                                                     |
 | Giá, thành tiền, giá vốn, giá trị tồn        | Không theo dõi giá trị tồn                                                                           |
 | Quản lý lô, hạn sử dụng                      | Linh kiện điện tử không cần                                                                          |
-| Tồn kho bán thành phẩm, theo dõi trên chuyền | Bán thành phẩm chỉ theo dõi ngoài hệ thống, trong kho chỉ là cấp trung gian của định mức             |
-| Lệnh sản xuất (LSX), đối chiếu từng đợt      | Quy mô nhỏ, đối chiếu theo tháng là đủ. Thiết kế đã để sẵn trường “Mã đợt” dạng text để nâng cấp sau |
+| Tồn kho riêng cho bán thành phẩm theo nhiều kho | Bán thành phẩm vẫn dùng cùng sổ kho duy nhất như nguyên liệu và thành phẩm                         |
+| Lập lịch hoặc tối ưu năng lực chuyền          | Hệ thống quản lý lệnh và WIP, chưa tối ưu lịch hoặc năng lực                                     |
 | Chuyển đổi đơn vị                            | Mỗi mã hàng chỉ có một đơn vị dùng chung                                                             |
 | Kiểm kê chuyên biệt                          | Dùng phiếu “Nhập khác / Xuất khác” để điều chỉnh (xem mục 9)                                         |
 
@@ -74,9 +74,11 @@ mermaid
 flowchart LR
 P[Đối tác] -->|giao nguyên liệu| IN1[Phiếu nhập nguyên liệu]
 IN1 --> K[(Kho: nguyên liệu + thành phẩm)]
-K -->|xuất theo định mức| OUT1[Phiếu xuất sản xuất]
-OUT1 --> L[Dây chuyền / lắp ráp<br/>bán thành phẩm theo dõi ngoài hệ thống]
-L -->|thành phẩm| IN2[Phiếu nhập thành phẩm]
+K -->|xuất theo LSX| OUT1[Phiếu xuất sản xuất<br/>cộng WIP]
+OUT1 --> L[Dây chuyền / lệnh sản xuất<br/>WIP theo lệnh]
+L -->|trả phần chưa dùng| RET[Phiếu hoàn từ sản xuất]
+RET --> K
+L -->|thành phẩm; ghi vật tư tiêu hao| IN2[Phiếu nhập thành phẩm<br/>giảm WIP]
 IN2 --> K
 K -->|giao| OUT2[Phiếu xuất giao đối tác]
 OUT2 --> P
@@ -92,11 +94,15 @@ IN2 --> R2
 | BR-H2 | Chỉ phiếu đã xác nhận mới thay đổi tồn kho.                                                                          |
 | BR-H3 | Phiếu đã xác nhận không được sửa. Nhập sai thì hủy phiếu, lập phiếu mới. Hủy không xóa lịch sử mà ghi giao dịch đảo. |
 | BR-H4 | Lịch sử giao dịch kho là bất biến (không sửa, không xóa).                                                            |
-| BR-H5 | Bán thành phẩm không có tồn kho và không xuất hiện trên phiếu.                                                       |
+| BR-H5 | Bán thành phẩm có thể lưu kho, dùng trong BOM và xuất/nhập qua phiếu như vật tư hoặc đầu ra tương ứng.              |
 | BR-H6 | Định mức đang áp dụng không được sửa; muốn đổi phải tạo phiên bản mới.                                               |
 | BR-H7 | Định mức không được tham chiếu vòng.                                                                                 |
 | BR-H8 | Xuất vượt định mức vẫn được phép (có hao hụt thực tế) nhưng được đánh dấu và đưa vào báo cáo đối chiếu.              |
 | BR-H9 | Mỗi mã hàng chỉ có một đơn vị tính; số lượng không vượt số chữ số lẻ của mã đó.                                      |
+| BR-H10 | Vật tư của LSX ở trạng thái dở dang không còn thuộc tồn khả dụng và không được tự động dùng cho LSX khác.            |
+| BR-H11 | WIP theo lệnh = đã xuất − đã hoàn kho − đã tiêu hao; ba giá trị này và trạng thái LSX được cập nhật cùng transaction với phiếu. |
+| BR-H12 | Khi LSX tạm dừng để đổi chuyền, WIP vẫn lưu với LSX cũ; lệnh khác chỉ được cấp vật tư bằng phiếu riêng.               |
+| BR-H13 | Hủy phiếu sản xuất chỉ đảo giao dịch kho và WIP nếu vẫn còn đủ số dư hợp lệ; nghiệp vụ phụ thuộc phải hủy trước.      |
 
 Quy tắc chi tiết, có mã định danh và tiêu chí kiểm thử: xem SRS.md, mục 6.
 
@@ -112,7 +118,7 @@ Quy tắc chi tiết, có mã định danh và tiêu chí kiểm thử: xem SRS.
 
 | Rủi ro                                                 | Mức        | Xử lý                                                                                                         |
 | ------------------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------- |
-| Hàng dở dang trên chuyền làm lệch đối chiếu theo tháng | Trung bình | Đối chiếu theo tháng (đủ dài), ghi chú rõ trên báo cáo. Phase 2: ô điều chỉnh hàng dở dang hoặc lệnh sản xuất |
+| Hàng dở dang trên chuyền làm lệch đối chiếu theo tháng | Trung bình | Theo dõi WIP theo từng LSX; chỉ hoàn thành lệnh khi đã tiêu hao hoặc hoàn hết vật tư                  |
 | Định mức nhập sai làm báo cáo đối chiếu sai            | Cao        | Quy trình duyệt kích hoạt (quyền riêng), xem trước “Tổng nhu cầu”, phiên bản định mức                         |
 | Hủy phiếu nhập khi hàng đã xuất đi                     | Thấp       | Hệ thống chặn và hướng dẫn hủy phiếu xuất liên quan trước                                                     |
 | Mất dữ liệu                                            | Cao        | Sao lưu MongoDB định kỳ (trách nhiệm vận hành, xem INTEGRATION.md)                                            |
@@ -142,7 +148,7 @@ Các quyết định dưới đây được chốt trong quá trình làm rõ y�
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | 1 (bản này)         | Danh mục, định mức, phiếu nhập/xuất, tồn kho, báo cáo NXT, đối chiếu theo tháng, người dùng                                |
 | 2                   | Kiểm kê và điều chỉnh tồn có phiếu riêng; điều chỉnh hàng dở dang trong đối chiếu; nhật ký thao tác cho quản trị; in phiếu |
-| 3 (nếu quy mô tăng) | Lệnh sản xuất và đối chiếu theo đợt; nhiều kho; đối tác thứ hai                                                            |
+| 3 (nếu quy mô tăng) | Lập lịch/năng lực chuyền; đối chiếu theo công đoạn; nhiều kho; đối tác thứ hai                                   |
 
 ## 12. Phê duyệt
 

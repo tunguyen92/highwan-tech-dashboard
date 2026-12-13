@@ -6,6 +6,7 @@ import { Bom } from "@/server/models/bom";
 import { Counter } from "@/server/models/counter";
 import { Inventory } from "@/server/models/inventory";
 import { Item } from "@/server/models/item";
+import { ProductionOrder } from "@/server/models/production-order";
 import { StockTransaction } from "@/server/models/stock-transaction";
 import { ROLE, User } from "@/server/models/user";
 import { Voucher } from "@/server/models/voucher";
@@ -13,7 +14,7 @@ import { Voucher } from "@/server/models/voucher";
 async function main() {
   await connectDB();
 
-  for (const m of [Item, Bom, Voucher, Inventory, StockTransaction, Counter, User]) {
+  for (const m of [Item, Bom, ProductionOrder, Voucher, Inventory, StockTransaction, Counter, User]) {
     await m.syncIndexes();
     console.log("indexes synced:", m.modelName);
   }

@@ -19,7 +19,7 @@ Tài liệu đặc tả chức năng, dữ liệu, quy tắc nghiệp vụ và y
 | --------------------------------- | -------------------------------------------------------------------- |
 | Mã hàng (item)                    | Một dòng trong danh mục: nguyên liệu, bán thành phẩm hoặc thành phẩm |
 | MATERIAL                          | Nguyên liệu (linh kiện, dây điện, ốc vít, keo...), có lưu kho        |
-| SEMI                              | Bán thành phẩm, không lưu kho, chỉ là cấp trung gian của định mức    |
+| SEMI                              | Bán thành phẩm, có lưu kho và có thể là thành phần của định mức       |
 | PRODUCT                           | Thành phẩm, có lưu kho                                               |
 | BOM / định mức                    | Danh sách thành phần và số lượng cho 1 đơn vị đầu ra                 |
 | Phiếu (voucher)                   | Chứng từ nhập hoặc xuất kho                                          |
@@ -27,6 +27,8 @@ Tài liệu đặc tả chức năng, dữ liệu, quy tắc nghiệp vụ và y
 | Giao dịch đảo (reversal)          | Giao dịch ngược dấu ghi khi hủy phiếu                                |
 | Thẻ kho                           | Sổ chi tiết nhập/xuất/tồn của một mã hàng                            |
 | Kỳ (period)                       | Tháng YYYY-MM theo giờ Việt Nam                                      |
+| LSX                              | Lệnh sản xuất cho một đầu ra, số lượng kế hoạch và bản BOM cố định     |
+| WIP                              | Vật tư đã xuất nhưng chưa hoàn kho hoặc tiêu hao cho đầu ra hoàn thành |
 
 ## 2. Mô tả tổng thể
 
@@ -117,13 +119,13 @@ Ký hiệu: _Quyền_ là quyền tối thiểu cần có (bảng ở mục 7).
 
 | Mã        | Yêu cầu                                                                                                                                                                                                                                    | Quyền           |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
-| FR-VCH-01 | Sáu loại phiếu với quy tắc loại mã hàng ở bảng 3.5.1                                                                                                                                                                                       |                 |
+| FR-VCH-01 | Bảy loại phiếu với quy tắc loại mã hàng ở bảng 3.5.1                                                                                                                                                                                       |                 |
 | FR-VCH-02 | Lưu nháp: kiểm tra mã tồn tại, đang hoạt động, có lưu kho, đúng loại theo phiếu, không trùng mã trong phiếu, số lượng > 0; M/KG nhận số lẻ tối đa 10 chữ số, các đơn vị khác (kể cả ghi chú BOX/BAG) chỉ nhận số nguyên. Chụp mã, tên, đơn vị vào từng dòng. Tối đa 500 dòng | voucher:write |
 | FR-VCH-03 | Chỉ sửa/xóa được phiếu _nháp_ (điều kiện nằm trong câu lệnh cập nhật, không đè lên phiếu vừa được xác nhận)                                                                                                                                | voucher:write   |
 | FR-VCH-04 | Xác nhận (một transaction, mục 6.1): “chiếm” phiếu từ nháp sang xác nhận một cách nguyên tử, kiểm tra lại từng dòng, cấp số phiếu, cập nhật tồn, ghi giao dịch kho. Lỗi ở bất kỳ bước nào thì hoàn tác toàn bộ và phiếu giữ nguyên là nháp | voucher:confirm |
 | FR-VCH-05 | Số phiếu PN-YYYY-00001 (nhập) và PX-YYYY-00001 (xuất); năm tính theo ngày chứng từ giờ Việt Nam; bộ đếm tăng nguyên tử; chỉ cấp khi xác nhận để không hổng số do phiếu nháp                                                                |                 |
 | FR-VCH-06 | Hủy phiếu đã xác nhận (một transaction, mục 6.2): bắt buộc lý do; ghi giao dịch đảo theo _ngày hủy_; phiếu chuyển CANCELLED                                                                                                                | voucher:cancel  |
-| FR-VCH-07 | Phiếu “Nhập từ sản xuất” chỉ cộng thành phẩm hoặc bán thành phẩm thực tế hoàn thành vào kho; không tiêu hao BOM tự động                                                                                                                      | voucher:write   |
+| FR-VCH-07 | Phiếu “Nhập từ sản xuất” gắn LSX chỉ cộng đầu ra và lưu số vật tư thực tế tiêu hao từ WIP; phiếu cũ độc lập vẫn dùng hành vi kế thừa để đối trừ BOM trong cùng transaction | voucher:write   |
 | FR-VCH-08 | Phiếu “Xuất sản xuất” chỉ trừ các vật tư đã ghi trên phiếu; phiếu xuất bán chỉ trừ thành phẩm đã bán; BOM không được khai triển để trừ tồn trong các phiếu xuất                                                        | voucher:write   |
 | FR-VCH-08A | Từ phiếu “Xuất sản xuất” đã xác nhận, tạo được phiếu nháp “Nhập từ sản xuất”; từ phiếu “Nhập từ sản xuất” đã xác nhận, tạo được phiếu nháp “Xuất bán hàng”. Sao chép các dòng có loại hàng hợp lệ, số lượng và mã đợt; không tự xác nhận | voucher:write |
 | FR-VCH-09 | Liệt kê: lọc theo hướng, loại, trạng thái, kỳ, tiền tố số phiếu; sắp theo ngày giảm dần; phân trang (1–100/trang, mặc định giao diện 20)                                                                                                   | voucher:read    |
@@ -135,12 +137,28 @@ _Bảng 3.5.1: loại phiếu và loại mã hàng được phép_
 | ---------------------------------- | ----- | -------------------------- | ------------ |
 | IMPORT_MATERIAL Nhập nguyên liệu   | Nhập  | MATERIAL                   | PN-năm-seq   |
 | IMPORT_OTHER Nhập khác             | Nhập  | MATERIAL                   | PN-năm-seq   |
+| PRODUCTION_RETURN Hoàn từ sản xuất  | Nhập  | MATERIAL, SEMI, PRODUCT    | PN-năm-seq   |
 | PRODUCTION_RECEIPT Nhập từ sản xuất | Nhập  | SEMI, PRODUCT              | SXYYYYMMDDhhmmss UTC |
 | EXPORT_PRODUCT Xuất giao đối tác   | Xuất  | PRODUCT                    | PX-năm-seq   |
 | EXPORT_PROCESSING Xuất sản xuất    | Xuất  | MATERIAL, SEMI, PRODUCT    | PX-năm-seq   |
 | EXPORT_OTHER Xuất khác             | Xuất  | MATERIAL, SEMI, PRODUCT    | PX-năm-seq   |
 
-### 3.6 Tồn kho và sổ kho (STK)
+### 3.6 Lệnh sản xuất và WIP (PRD)
+
+| Mã        | Yêu cầu                                                                                                                                      | Quyền             |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| FR-PRD-01 | Tạo LSX cho SEMI/PRODUCT với số lượng kế hoạch > 0; chụp BOM ACTIVE, phiên bản và nhu cầu trực tiếp theo từng đơn vị, làm tròn theo đơn vị mã  | production:write  |
+| FR-PRD-02 | Trạng thái PLANNED → RUNNING → PAUSED/COMPLETED/CANCELLED; PAUSED được tiếp tục, việc tạm dừng/hủy bắt buộc lý do                         | production:write  |
+| FR-PRD-03 | Xuất vật tư qua phiếu EXPORT_PROCESSING gắn LSX; chỉ tăng `issued` khi phiếu được xác nhận và không cho trừ vượt tồn khả dụng              | voucher:confirm   |
+| FR-PRD-04 | Hoàn vật tư chưa dùng qua PRODUCTION_RETURN khi LSX RUNNING hoặc PAUSED; không cho `issued - returned - consumed` âm                          | voucher:confirm   |
+| FR-PRD-05 | Nhập đầu ra qua PRODUCTION_RECEIPT gắn LSX, kèm số vật tư thực tế tiêu hao; tăng thành phẩm vào kho và giảm WIP trong cùng transaction      | voucher:confirm   |
+| FR-PRD-06 | Chỉ hoàn thành LSX khi `completed = planned` và mọi dòng WIP bằng 0; chỉ hủy khi WIP bằng 0                                                  | production:write  |
+| FR-PRD-07 | Hủy phiếu sản xuất đảo cả stock transaction và số liệu LSX. Không cho đảo phiếu xuất nếu vật tư đã bị hoàn/tiêu hao bởi phiếu khác            | voucher:cancel    |
+| FR-PRD-08 | Khi LSX A tạm dừng, WIP của A vẫn thuộc A. LSX B được tạo/chạy độc lập và chỉ nhận vật tư qua phiếu xuất riêng                               |                   |
+
+Công thức mỗi dòng vật tư: `WIP = issued − returned − consumed`.
+
+### 3.7 Tồn kho và sổ kho (STK)
 
 | Mã        | Yêu cầu                                                                                                                                                                | Quyền       |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
@@ -150,7 +168,7 @@ _Bảng 3.5.1: loại phiếu và loại mã hàng được phép_
 | FR-STK-04 | Chống ghi trùng sổ: ràng buộc duy nhất (voucherId, lineNo, kind) và mỗi giao dịch chỉ bị đảo một lần (reversalOf duy nhất)                                             |             |
 | FR-STK-05 | Tồn không bao giờ âm: lệnh trừ tồn có điều kiện onHand >= số lượng ngay trong câu cập nhật, nên hai phiếu xác nhận đồng thời cũng không thể cùng thắng                 |             |
 
-### 3.7 Báo cáo (RPT)
+### 3.8 Báo cáo (RPT)
 
 | Mã        | Yêu cầu                                                                                                                                                                                                                   | Quyền       |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
@@ -160,7 +178,7 @@ _Bảng 3.5.1: loại phiếu và loại mã hàng được phép_
 | FR-RPT-04 | Sale Amount (admin): lọc theo tháng MM/yyyy, với kỳ cố định từ ngày 26 tháng trước đến ngày 25 tháng được chọn (tính trọn ngày theo giờ Việt Nam), và một trong 5 chuyền BIDET, LW/BT, LW ASSY, FUSE ASSY, AL; chỉ tính phiếu Xuất bán hàng đã xác nhận; chuyền được xác định từ đầu số chứng từ: BD, LB, CW, AF, A. Mỗi cột là một phiếu, mỗi dòng là một thành phẩm, kèm tổng số lượng, giá hiện tại và thành tiền. Phiếu không nhận diện được chuyền bị bỏ qua; sản phẩm chưa có giá không tính thành tiền. Xuất Excel đúng kỳ đã chọn, gồm 5 sheet tương ứng 5 chuyền; nếu kỳ hiện tại chưa hết thì A14 dừng ở ngày hiện tại, còn ngày mẫu tại A4/A31 giữ nguyên và chỉ đổi tháng, năm. | sale-amount:read |
 | FR-RPT-05 | Tab Nhập mua / Xuất bán trong báo cáo NXT: theo khoảng ngày nghiệp vụ, tính trọn ngày theo giờ Việt Nam; cộng số lượng theo từng mã hàng từ phiếu nhập nguyên liệu và xuất bán hiện đang xác nhận. Không tính phiếu nháp, phiếu đã hủy, xuất nhập sản xuất hoặc các phiếu khác; hủy phiếu làm thay đổi số liệu kỳ gốc. Xuất CSV; không thay đổi tồn kho. | report:read |
 
-### 3.8 Đa ngôn ngữ (I18N)
+### 3.9 Đa ngôn ngữ (I18N)
 
 | Mã         | Yêu cầu                                                                                                                                                                                                                           | Quyền          |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
@@ -230,16 +248,30 @@ Chỉ mục: (outputItemId, version) duy nhất; **duy nhất 1 ACTIVE mỗi mã
 | voucherDate, period                                     | Date, YYYY-MM | period suy ra theo giờ Việt Nam                                          |
 | batchNote, note                                         | string?       |                                                                          |
 | productionRef                                           | object?       | Chỉ cho PRODUCTION_RECEIPT                                               |
+| productionOrderId, productionConsumptions[]             | ObjectId, list| Liên kết LSX và vật tư thực tế tiêu hao khi nhập thành phẩm               |
 | lines[]                                                 |               | lineNo, itemId, itemCode, itemName, unit, quantity, normQuantity?, note? |
 | createdBy, confirmedBy/At, cancelledBy/At, cancelReason |               |                                                                          |
 
 Chỉ mục: voucherNo (partial unique); (type, voucherDate, status); (period, type, status).
 
-### 4.4 inventory
+### 4.4 productionOrders
+
+| Trường | Ghi chú |
+| ------ | ------- |
+| orderNo | `LSX-YYYY-seq`, duy nhất; cấp khi tạo |
+| productId/productCode/productName/unit | Snapshot đầu ra |
+| plannedQuantity, completedQuantity, status | Kế hoạch, thực tế và trạng thái lệnh |
+| bomId, bomVersion | Snapshot phiên bản BOM dùng lúc tạo lệnh |
+| materials[] | item snapshot, planned, issued, returned, consumed |
+| pauseReason, note, startedAt/pausedAt/completedAt/cancelledAt | Thông tin vận hành |
+
+Chỉ mục: (status, createdAt); (productId, status); orderNo duy nhất.
+
+### 4.5 inventory
 
 itemId (duy nhất), onHand (Decimal128). Một dòng mỗi mã có phát sinh. Chỉ thay đổi trong transaction xác nhận/hủy phiếu.
 
-### 4.5 stockTransactions
+### 4.6 stockTransactions
 
 | Trường                                    | Ghi chú                                                                        |
 | ----------------------------------------- | ------------------------------------------------------------------------------ |
@@ -320,7 +352,7 @@ Ví dụ: SA1 = 2×R1 + 0,5×W1 (hao hụt 10%); FG1 = 1×SA1 + 3×R1. Với 100
 
 1.  produced[p] = tổng signedQuantity dòng sản phẩm trên giao dịch PRODUCTION_RECEIPT trong kỳ cho từng thành phẩm (đã gồm giao dịch đảo).
 2.  Với mỗi thành phẩm có produced > 0: khai triển định mức ACTIVE hiện tại; cộng dồn norm và allowed theo nguyên liệu. Thành phẩm chưa có định mức ACTIVE bị _bỏ qua và liệt kê_ riêng (skipped), không làm hỏng báo cáo.
-3.  actual[m] = tổng của −signedQuantity các giao dịch EXPORT_PROCESSING trong kỳ, cộng các dòng BOM tự động được sinh từ PRODUCTION_RECEIPT trong dữ liệu lịch sử.
+3.  actual[m] = tổng của −signedQuantity trên EXPORT_PROCESSING và PRODUCTION_RETURN trong kỳ; hoàn kho làm giảm actual. Tiếp tục cộng các dòng BOM tự động của PRODUCTION_RECEIPT độc lập trong dữ liệu lịch sử.
 4.  Bỏ các mã có excludeFromReconciliation.
 5.  Với mỗi nguyên liệu: diff = actual − norm; diffPercent = diff / norm × 100 (rỗng nếu norm = 0). Trạng thái, theo thứ tự ưu tiên:
 
@@ -333,7 +365,7 @@ Ví dụ: SA1 = 2×R1 + 0,5×W1 (hao hụt 10%); FG1 = 1×SA1 + 3×R1. Với 100
 
 Sắp xếp: OVER, NO_NORM, UNDER, OK, rồi theo |chênh lệch| giảm dần.
 
-_Giới hạn đã biết:_ dùng định mức đang áp dụng tại thời điểm xem (không phải bản đúng thời điểm sản xuất); hàng dở dang cuối kỳ làm lệch tạm thời; không tách được hao hụt theo thành phẩm hay theo đợt.
+_Giới hạn đã biết:_ dùng định mức đang áp dụng tại thời điểm xem (không phải bản đúng thời điểm sản xuất); hàng dở dang cuối kỳ vẫn có thể tạo lệch tạm thời dù WIP theo LSX đã được theo dõi; báo cáo tháng không thay thế chi tiết từng lệnh.
 
 ### 6.5 Danh sách quy tắc
 
@@ -344,7 +376,7 @@ _Giới hạn đã biết:_ dùng định mức đang áp dụng tại thời đ
 | BR-03 | Phiếu đã xác nhận không sửa/xóa được                              | FR-VCH-03                  |
 | BR-04 | Hủy bằng giao dịch đảo, bắt buộc có lý do                         | FR-VCH-06                  |
 | BR-05 | Sổ kho bất biến, không ghi trùng                                  | FR-STK-03, FR-STK-04       |
-| BR-06 | SEMI không lưu kho, không xuất hiện trên phiếu                    | FR-ITM-02, FR-VCH-02       |
+| BR-06 | SEMI có lưu kho và được dùng như thành phần hoặc đầu ra trong phiếu phù hợp | FR-ITM-02, FR-VCH-02 |
 | BR-07 | Định mức ACTIVE không sửa; mỗi mã tối đa một ACTIVE và một DRAFT  | FR-BOM-03, chỉ mục         |
 | BR-08 | Định mức không tham chiếu vòng                                    | FR-BOM-04                  |
 | BR-09 | Xuất vượt định mức không bị chặn, chỉ cảnh báo                    | Giao diện phiếu; FR-RPT-02 |
@@ -420,7 +452,7 @@ Mã lỗi nghiệp vụ là phần trước dấu : của thông báo; phần sa
 | NFR-07 | Múi giờ              | Số phiếu, kỳ báo cáo, ranh giới ngày theo UTC+7                                                                                                                                                 |
 | NFR-08 | Hiệu năng (mục tiêu) | Với vài nghìn mã hàng và vài chục nghìn giao dịch, các danh sách và báo cáo phản hồi trong khoảng 1–2 giây trên máy chủ nhỏ. Các chỉ mục ở mục 4 phục vụ mục tiêu này. Chưa đo trên dữ liệu lớn |
 | NFR-09 | Khả dụng             | Cần replica set; mất kết nối CSDL thì các thao tác báo lỗi chung, không ghi nửa chừng                                                                                                           |
-| NFR-10 | Khả năng mở rộng     | Có chỗ nâng cấp lên lệnh sản xuất (batchNote, productionRef) mà không đổi sổ kho                                                                                                                |
+| NFR-10 | Khả năng mở rộng     | LSX liên kết phiếu qua productionOrderId; hủy phiếu và giao dịch WIP được xử lý cùng transaction                                                                                              |
 | NFR-11 | Dễ dùng              | Giao diện hai ngôn ngữ (Tiếng Việt, English); thao tác chính không rời trang danh sách (ngăn kéo); responsive theo template                                                                     |
 | NFR-12 | Khả năng bảo trì     | Nghiệp vụ tách khỏi giao diện (src/server/lib); hằng số dùng chung không phụ thuộc máy chủ (src/lib/wms); mã vượt kiểm tra TypeScript và Biome                                                  |
 
@@ -449,8 +481,8 @@ Giao diện (thao tác chuột/bàn phím trong trình duyệt), hiệu năng v�
 
 | #   | Hạn chế                                                                                                | Hướng xử lý                                               |
 | --- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| 1   | Đối chiếu dùng định mức đang áp dụng, không theo phiên bản tại thời điểm sản xuất                      | Lệnh sản xuất hoặc lưu phiên bản định mức theo kỳ         |
-| 2   | Hàng dở dang cuối tháng chưa có ô điều chỉnh                                                           | Thêm bảng điều chỉnh theo kỳ và mã                        |
+| 1   | LSX giữ snapshot nhu cầu, nhưng báo cáo đối chiếu tháng vẫn dùng BOM đang áp dụng để quy đổi sản lượng | Thêm lưu cấu hình định mức theo kỳ nếu cần                |
+| 2   | Hệ thống chưa có báo cáo tổng hợp WIP xuất ra CSV từ màn hình LSX                                      | Thêm xuất CSV theo trạng thái và chuyền                   |
 | 3   | Chưa có phiếu kiểm kê                                                                                  | Phiếu điều chỉnh riêng có đối chiếu số liệu               |
 | 4   | Danh sách người dùng và mã hàng không phân trang (mã hàng giới hạn 1000)                               | Phân trang phía máy chủ khi dữ liệu lớn                   |
 | 5   | Chưa có màn hình nhật ký thao tác (dữ liệu đã có trong phiếu và sổ kho)                                | Màn hình xem nhật ký cho quản trị                         |

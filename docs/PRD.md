@@ -69,7 +69,7 @@ Ma trận quyền đầy đủ: SRS.md, mục 7.
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | US-4.1  | Là thủ kho, tôi lập phiếu nhập nguyên liệu khi đối tác giao hàng                                                                                    | P1      |
 | US-4.2  | Là thủ kho, tôi lập phiếu nhập thành phẩm khi sản xuất xong                                                                                         | P1      |
-| US-4.3  | Là thủ kho, tôi lập phiếu xuất sản xuất bằng cách chọn thành phẩm và số lượng để hệ thống tự điền nguyên liệu theo định mức, rồi chỉnh số thực xuất | P1      |
+| US-4.3  | Là thủ kho, tôi lập phiếu xuất vật tư cho một LSX từ định mức đã chụp, rồi chỉnh số thực xuất | P1      |
 | US-4.4  | Là thủ kho, tôi lập phiếu xuất giao đối tác cho thành phẩm                                                                                          | P1      |
 | US-4.5  | Là thủ kho, tôi lưu nháp, sửa và chỉ xác nhận khi chắc chắn                                                                                         | P1      |
 | US-4.6  | Là thủ kho, tôi được báo rõ mã nào thiếu hàng khi xuất vượt tồn                                                                                     | P1      |
@@ -77,6 +77,8 @@ Ma trận quyền đầy đủ: SRS.md, mục 7.
 | US-4.8  | Là thủ kho, tôi ghi “Mã đợt” tự do trên phiếu để sau này truy theo đợt sản xuất                                                                     | P1      |
 | US-4.9  | Là thủ kho, tôi lập phiếu nhập/xuất khác để xử lý trả hàng, hàng lỗi, điều chỉnh                                                                    | P1      |
 | US-4.10 | Là thủ kho, tôi in phiếu                                                                                                                            | P2      |
+| US-4.11 | Là quản lý, tôi tạm dừng LSX A để chuyển chuyền sang LSX B mà không làm mất hoặc trộn WIP giữa hai lệnh | P1      |
+| US-4.12 | Là thủ kho, tôi hoàn vật tư chưa dùng từ LSX về kho khả dụng và nhập thành phẩm kèm vật tư thực tế tiêu hao | P1      |
 
 ### E5. Tồn kho và báo cáo
 
@@ -87,7 +89,7 @@ Ma trận quyền đầy đủ: SRS.md, mục 7.
 | US-5.3 | Là quản lý, tôi xem báo cáo Nhập - Xuất - Tồn theo khoảng ngày                            | P1      |
 | US-5.4 | Là quản lý, tôi xem đối chiếu định mức theo tháng để phát hiện mã xuất vượt               | P1      |
 | US-5.5 | Là quản lý, tôi xuất các báo cáo ra CSV mở được bằng Excel                                | P1      |
-| US-5.6 | Là quản lý, tôi điều chỉnh hàng dở dang cuối tháng trên báo cáo đối chiếu                 | P2      |
+| US-5.6 | Là quản lý, tôi xem hàng dở dang theo từng LSX thay vì điều chỉnh tồn thủ công cuối tháng | P1      |
 | US-5.7 | Là thủ kho, tôi kiểm kê và điều chỉnh tồn bằng phiếu kiểm kê riêng                        | P2      |
 
 ### E6. Đa ngôn ngữ
@@ -108,14 +110,15 @@ Ma trận quyền đầy đủ: SRS.md, mục 7.
 | 3   | Thẻ kho (ngăn kéo trên màn Tồn kho) |                                          | Mọi vai trò   | Chọn khoảng ngày, xuất CSV                                            |
 | 4   | Phiếu nhập                          | /dashboard/vouchers/import               | Mọi vai trò   | Lọc, tạo, mở ngăn kéo phiếu                                           |
 | 5   | Phiếu xuất                          | /dashboard/vouchers/export               | Mọi vai trò   | Như trên, kèm “Điền theo định mức”                                    |
-| 6   | Mã hàng                             | /dashboard/items                         | Mọi vai trò   | Thêm, sửa, ngừng/dùng lại, xem “dùng ở định mức nào”                  |
-| 7   | Danh sách định mức                  | /dashboard/boms                          | Mọi vai trò   | Lọc theo trạng thái, tạo định mức                                     |
-| 8   | Chi tiết định mức                   | /dashboard/boms/[id]                     | Mọi vai trò   | Sửa dòng (nháp), lưu, kích hoạt, tạo phiên bản mới, cây, tổng nhu cầu |
-| 9   | Báo cáo Nhập - Xuất - Tồn           | /dashboard/reports/movement              | Mọi vai trò   | Chọn khoảng ngày, xuất CSV                                            |
-| 10  | Đối chiếu định mức                  | /dashboard/reports/reconciliation        | Mọi vai trò   | Chọn tháng, dung sai, xuất CSV                                        |
-| 11  | Người dùng                          | /dashboard/admin/users                   | Quản trị viên | Thêm, đổi vai trò/khóa, đặt lại mật khẩu                              |
-| 12  | Tài khoản                           | /dashboard/account                       | Mọi vai trò   | Đổi mật khẩu                                                          |
-| 13  | Nút chọn ngôn ngữ                   | Thanh trên mọi trang, và trang đăng nhập | Mọi người     | Chuyển Tiếng Việt / English                                           |
+| 6   | Lệnh sản xuất                       | /dashboard/production-orders             | Mọi vai trò   | Tạo, bắt đầu, tạm dừng, xuất/hoàn vật tư, nhập thành phẩm, xem WIP    |
+| 7   | Mã hàng                             | /dashboard/items                         | Mọi vai trò   | Thêm, sửa, ngừng/dùng lại, xem “dùng ở định mức nào”                  |
+| 8   | Danh sách định mức                  | /dashboard/boms                          | Mọi vai trò   | Lọc theo trạng thái, tạo định mức                                     |
+| 9   | Chi tiết định mức                   | /dashboard/boms/[id]                     | Mọi vai trò   | Sửa dòng (nháp), lưu, kích hoạt, tạo phiên bản mới, cây, tổng nhu cầu |
+| 10  | Báo cáo Nhập - Xuất - Tồn           | /dashboard/reports/movement              | Mọi vai trò   | Chọn khoảng ngày, xuất CSV                                            |
+| 11  | Đối chiếu định mức                  | /dashboard/reports/reconciliation        | Mọi vai trò   | Chọn tháng, dung sai, xuất CSV                                        |
+| 12  | Người dùng                          | /dashboard/admin/users                   | Quản trị viên | Thêm, đổi vai trò/khóa, đặt lại mật khẩu                              |
+| 13  | Tài khoản                           | /dashboard/account                       | Mọi vai trò   | Đổi mật khẩu                                                          |
+| 14  | Nút chọn ngôn ngữ                   | Thanh trên mọi trang, và trang đăng nhập | Mọi người     | Chuyển Tiếng Việt / English                                           |
 
 Phiếu nhập/xuất tạo và sửa trong _ngăn kéo rộng_ (không sang trang khác) vì phiếu có nhiều dòng; thao tác bảng không bị chật.
 
@@ -128,16 +131,16 @@ Phiếu nhập/xuất tạo và sửa trong _ngăn kéo rộng_ (không sang tra
 3. _Lưu nháp_ (tùy chọn) hoặc _Xác nhận_.
 4. Hệ thống cấp số PN-YYYY-00001, cộng tồn, ghi giao dịch kho.
 
-### 6.2 Nhập thành phẩm từ sản xuất
+### 6.2 Lệnh sản xuất và WIP
 
-1. Chọn loại “Nhập từ sản xuất”, nhập thành phẩm hoặc bán thành phẩm và số lượng hoàn thành.
-2. Hệ thống tự sinh số phiếu `SXYYYYMMDDhhmmss` theo thời gian UTC.
-3. Xác nhận phiếu chỉ cộng số lượng thành phẩm hoặc bán thành phẩm thực tế hoàn thành vào kho.
-4. Vật tư đã được trừ trước đó bằng phiếu “Xuất sản xuất”; phiếu nhập không tiêu hao lại BOM.
+1. Tạo LSX từ thành phẩm/bán thành phẩm và số lượng kế hoạch; hệ thống chụp BOM đang áp dụng.
+2. Bắt đầu LSX, xuất số vật tư thực tế. Phiếu xuất trừ tồn kho khả dụng và cộng WIP của đúng LSX.
+3. Có thể nhập thành phẩm nhiều lần. Mỗi lần nhập chỉ cộng đầu ra và ghi số vật tư thực tế tiêu hao từ WIP.
+4. Khi đổi chuyền, tạm dừng LSX A kèm lý do. WIP của A vẫn thuộc A; LSX B chỉ nhận vật tư qua phiếu riêng.
+5. Vật tư chưa dùng của LSX tạm dừng có thể hoàn về kho bằng phiếu “Hoàn từ sản xuất”.
+6. LSX chỉ hoàn thành khi sản lượng đạt kế hoạch và WIP bằng 0.
 
-### 6.3 Xuất sản xuất và xuất giao đối tác
-
-Chọn “Xuất sản xuất”, nhập nguyên liệu, bán thành phẩm hoặc thành phẩm thực tế đưa vào sản xuất; BOM chỉ dùng để gợi ý, số lượng xuất thực tế do thủ kho xác nhận. Khi nhập sản phẩm hoàn thành, chỉ cộng tồn sản phẩm đó.
+### 6.3 Xuất giao đối tác
 
 Chọn “Xuất bán hàng”, nhập thành phẩm cần giao. Hệ thống chỉ trừ thành phẩm ghi trên phiếu, không khai triển hoặc trừ BOM lần nữa.
 

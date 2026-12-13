@@ -49,15 +49,49 @@ export function MovementReport({
     if (!freshRows) return;
     downloadCsv(
       `nhap-xuat-ton_${from}_${to}.csv`,
-      [t("Code"), t("Name"), t("Spec"), t("UoM"), t("Opening"), t("In"), t("Out"), t("Closing")],
-      freshRows.map((r) => [r.code, r.name, r.spec ?? "", r.unit, r.opening, r.in, r.out, r.closing]),
+      [
+        t("Code"),
+        t("Name"),
+        t("Spec"),
+        t("UoM"),
+        t("Opening"),
+        t("Purchased"),
+        t("Sold"),
+        t("Production issue"),
+        t("Production return"),
+        t("Production receipt"),
+        t("Other receipt"),
+        t("Other issue"),
+        t("Total received"),
+        t("Total issued"),
+        t("Final available stock"),
+      ],
+      freshRows.map((r) => [
+        r.code,
+        r.name,
+        r.spec ?? "",
+        r.unit,
+        r.opening,
+        r.purchased,
+        r.sold,
+        r.productionIssue,
+        r.productionReturn,
+        r.productionReceipt,
+        r.otherIn,
+        r.otherOut,
+        r.in,
+        r.out,
+        r.closing,
+      ]),
     );
   }
 
   return (
     <PageCard
       title={t("Stock in / out / balance report")}
-      description={t("Opening balance, total in, total out and closing balance per item.")}
+      description={t(
+        "Opening balance, all purchase/sales, production and other movements, plus closing balance per item.",
+      )}
       actions={
         <>
           <Button variant="outline" size="sm" onClick={reload} disabled={refreshing}>
@@ -93,42 +127,58 @@ export function MovementReport({
         </Tabs>
       </div>
 
-      <Table className={tableClass}>
-        <TableHeader className="[&_tr]:border-t">
-          <TableRow>
-            <TableHead>{t("Code")}</TableHead>
-            <TableHead>{t("Name")}</TableHead>
-            <TableHead>{t("Spec")}</TableHead>
-            <TableHead>{t("UoM")}</TableHead>
-            <TableHead className="text-right">{t("Opening")}</TableHead>
-            <TableHead className="text-right">{t("In")}</TableHead>
-            <TableHead className="text-right">{t("Out")}</TableHead>
-            <TableHead className="text-right">{t("Closing")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {loading ? <LoadingRows columns={8} /> : null}
-          {!loading && rows.length === 0 ? (
-            <EmptyRow
-              columns={8}
-              text={t(failed ? "Something went wrong, please try again." : "No activity in this period.")}
-            />
-          ) : null}
-          {!loading &&
-            rows.map((row) => (
-              <TableRow key={row.itemId}>
-                <TableCell className="font-medium">{row.code}</TableCell>
-                <TableCell>{row.name}</TableCell>
-                <TableCell>{row.spec || "-"}</TableCell>
-                <TableCell>{row.unit}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatQty(row.opening)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatQty(row.in)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatQty(row.out)}</TableCell>
-                <TableCell className="text-right font-medium tabular-nums">{formatQty(row.closing)}</TableCell>
-              </TableRow>
-            ))}
-        </TableBody>
-      </Table>
+      <div className="overflow-x-auto">
+        <Table className={`${tableClass} min-w-[1600px]`}>
+          <TableHeader className="[&_tr]:border-t">
+            <TableRow>
+              <TableHead>{t("Code")}</TableHead>
+              <TableHead>{t("Name")}</TableHead>
+              <TableHead>{t("Spec")}</TableHead>
+              <TableHead>{t("UoM")}</TableHead>
+              <TableHead className="text-right">{t("Opening")}</TableHead>
+              <TableHead className="text-right">{t("Purchased")}</TableHead>
+              <TableHead className="text-right">{t("Sold")}</TableHead>
+              <TableHead className="text-right">{t("Production issue")}</TableHead>
+              <TableHead className="text-right">{t("Production return")}</TableHead>
+              <TableHead className="text-right">{t("Production receipt")}</TableHead>
+              <TableHead className="text-right">{t("Other receipt")}</TableHead>
+              <TableHead className="text-right">{t("Other issue")}</TableHead>
+              <TableHead className="text-right">{t("Total received")}</TableHead>
+              <TableHead className="text-right">{t("Total issued")}</TableHead>
+              <TableHead className="text-right">{t("Final available stock")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? <LoadingRows columns={15} /> : null}
+            {!loading && rows.length === 0 ? (
+              <EmptyRow
+                columns={15}
+                text={t(failed ? "Something went wrong, please try again." : "No activity in this period.")}
+              />
+            ) : null}
+            {!loading &&
+              rows.map((row) => (
+                <TableRow key={row.itemId}>
+                  <TableCell className="font-medium">{row.code}</TableCell>
+                  <TableCell>{row.name}</TableCell>
+                  <TableCell>{row.spec || "-"}</TableCell>
+                  <TableCell>{row.unit}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(row.opening)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(row.purchased)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(row.sold)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(row.productionIssue)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(row.productionReturn)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(row.productionReceipt)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(row.otherIn)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(row.otherOut)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(row.in)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(row.out)}</TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">{formatQty(row.closing)}</TableCell>
+                </TableRow>
+              ))}
+          </TableBody>
+        </Table>
+      </div>
       <p className="text-muted-foreground px-4 text-xs">
         {t(
           "Cancelled vouchers are recorded with a reversal dated on the day of cancellation: cancelling an issue shows in the In column of that period, cancelling a receipt shows in the Out column. Closed periods therefore never change.",

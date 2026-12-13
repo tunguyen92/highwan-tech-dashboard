@@ -1,4 +1,11 @@
-import { maxQuantityDecimalPlacesForUnit, type VoucherIssueReason, type VoucherRemarkUnit } from "@/lib/wms/constants";
+import type { ClientSession } from "mongoose";
+
+import {
+  maxQuantityDecimalPlacesForUnit,
+  VOUCHER_TYPE,
+  type VoucherIssueReason,
+  type VoucherRemarkUnit,
+} from "@/lib/wms/constants";
 import { BOM_STATUS, Bom } from "@/server/models/bom";
 import { Item } from "@/server/models/item";
 import { VOUCHER_RULES, VOUCHER_STATUS, Voucher, type VoucherType } from "@/server/models/voucher";
@@ -12,6 +19,8 @@ export type DraftInput = {
   issueReason?: VoucherIssueReason;
   batchNote?: string;
   note?: string;
+  productionOrderId?: string;
+  productionConsumptions?: { itemId: string; quantity: string | number }[];
   lines: {
     itemId: string;
     quantity: string | number;
@@ -23,15 +32,30 @@ export type DraftInput = {
 };
 
 /** Builds voucher data, snapshots item info into each line and validates early so users see errors when saving a draft */
-async function build(input: DraftInput) {
+async function build(input: DraftInput, session?: ClientSession) {
   const rule = VOUCHER_RULES[input.type];
   if (!rule) throw new Error("VOUCHER_TYPE_INVALID");
-  if (input.type === "EXPORT_PROCESSING") throw new Error("VOUCHER_TYPE_DEPRECATED");
+  const isProductionIssue = input.type === VOUCHER_TYPE.EXPORT_PROCESSING && Boolean(input.productionOrderId);
+  if (input.type === VOUCHER_TYPE.EXPORT_PROCESSING && !isProductionIssue) throw new Error("VOUCHER_TYPE_DEPRECATED");
+  if (input.type === VOUCHER_TYPE.PRODUCTION_RETURN && !input.productionOrderId) {
+    throw new Error("PRODUCTION_VOUCHER_REQUIRES_ORDER");
+  }
+  if (
+    input.productionOrderId &&
+    ![VOUCHER_TYPE.EXPORT_PROCESSING, VOUCHER_TYPE.PRODUCTION_RETURN, VOUCHER_TYPE.PRODUCTION_RECEIPT].includes(
+      input.type,
+    )
+  ) {
+    throw new Error("PRODUCTION_VOUCHER_TYPE_INVALID");
+  }
 
   const ids = input.lines.map((l) => l.itemId);
   if (new Set(ids).size !== ids.length) throw new Error("VOUCHER_DUPLICATE_ITEM");
 
-  const items = await Item.find({ _id: { $in: ids } }).lean();
+  const consumptionIds = input.productionConsumptions?.map((line) => line.itemId) ?? [];
+  const items = await Item.find({ _id: { $in: [...ids, ...consumptionIds] } })
+    .session(session ?? null)
+    .lean();
   const byId = new Map(items.map((i) => [String(i._id), i]));
 
   const lines = input.lines.map((l, idx) => {
@@ -65,7 +89,7 @@ async function build(input: DraftInput) {
       note: l.note,
     };
   });
-  if (input.type === "PRODUCTION_RECEIPT") {
+  if (input.type === "PRODUCTION_RECEIPT" && !input.productionOrderId) {
     const outputIds = lines.map((line) => line.itemId);
     const activeBoms = await Bom.find({
       outputItemId: { $in: outputIds },
@@ -79,6 +103,22 @@ async function build(input: DraftInput) {
     }
   }
 
+  const productionConsumptions = input.productionConsumptions?.map((line) => {
+    const item = byId.get(String(line.itemId));
+    if (!item) throw new Error(`ITEM_NOT_FOUND:${line.itemId}`);
+    if (!item.isActive) throw new Error(`ITEM_INACTIVE:${item.code}`);
+    const quantity = D(line.quantity);
+    if (!isPositive(quantity)) throw new Error(`QTY_MUST_BE_POSITIVE:${item.code}`);
+    if (decimalsOf(quantity) > maxQuantityDecimalPlacesForUnit(item.unit)) {
+      throw new Error(`QTY_TOO_MANY_DECIMALS:${item.code}`);
+    }
+    return {
+      itemId: item._id,
+      itemCode: item.code,
+      quantity,
+    };
+  });
+
   return {
     type: input.type,
     direction: rule.direction,
@@ -88,19 +128,30 @@ async function build(input: DraftInput) {
     period: vnPeriod(input.voucherDate),
     batchNote: input.batchNote,
     note: input.note,
+    productionOrderId: input.productionOrderId,
+    productionConsumptions,
     lines,
   };
 }
 
-export async function createDraftVoucher(input: DraftInput, userId: string) {
-  const data = await build(input);
+export async function createDraftVoucher(input: DraftInput, userId: string, session?: ClientSession) {
+  const data = await build(input, session);
+  if (session) {
+    const [voucher] = await Voucher.create([{ ...data, status: VOUCHER_STATUS.DRAFT, createdBy: userId }], { session });
+    if (!voucher) throw new Error("VOUCHER_CREATION_FAILED");
+    return voucher;
+  }
   return Voucher.create({ ...data, status: VOUCHER_STATUS.DRAFT, createdBy: userId });
 }
 
 /** Only editable while DRAFT (the condition is part of the update itself, so a voucher that was just confirmed is never overwritten) */
 export async function updateDraftVoucher(voucherId: string, input: DraftInput) {
   const data = await build(input);
-  const unset: Record<string, string> = { productionRef: "" };
+  const unset: Record<string, string> = {
+    productionRef: "",
+    productionOrderId: "",
+    productionConsumptions: "",
+  };
   if (!data.documentNumber) unset.documentNumber = "";
   if (!data.issueReason) unset.issueReason = "";
   if (!data.batchNote) unset.batchNote = "";

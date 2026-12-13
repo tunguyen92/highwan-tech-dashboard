@@ -21,6 +21,8 @@ type CurrentStockAggregateRow = {
   unit: string;
   type: ItemType;
   onHand: Types.Decimal128;
+  wipQuantity: Types.Decimal128;
+  finalStock: Types.Decimal128;
   previousMonthOnHand: Types.Decimal128;
   minStock: Types.Decimal128;
   isLow: boolean;
@@ -62,12 +64,43 @@ function currentStockBaseStages(f: CurrentStockFilter): PipelineStage[] {
       },
     },
     {
+      $lookup: {
+        from: "productionorders",
+        let: { targetItemId: "$_id" },
+        pipeline: [
+          { $match: { status: { $in: ["RUNNING", "PAUSED"] } } },
+          { $unwind: "$materials" },
+          { $match: { $expr: { $eq: ["$materials.itemId", "$$targetItemId"] } } },
+          {
+            $group: {
+              _id: null,
+              wipQuantity: {
+                $sum: {
+                  $subtract: [
+                    { $subtract: ["$materials.issuedQuantity", "$materials.returnedQuantity"] },
+                    "$materials.consumedQuantity",
+                  ],
+                },
+              },
+            },
+          },
+        ],
+        as: "wip",
+      },
+    },
+    {
       $addFields: {
         onHand: { $ifNull: [{ $arrayElemAt: ["$inv.onHand", 0] }, zero] },
+        wipQuantity: { $ifNull: [{ $arrayElemAt: ["$wip.wipQuantity", 0] }, zero] },
         previousMonthOnHand: { $ifNull: [{ $arrayElemAt: ["$previousStock.onHand", 0] }, zero] },
       },
     },
-    { $addFields: { isLow: { $lt: ["$onHand", { $ifNull: ["$minStock", zero] }] } } },
+    {
+      $addFields: {
+        finalStock: { $add: [{ $add: ["$previousMonthOnHand", "$onHand"] }, "$wipQuantity"] },
+      },
+    },
+    { $addFields: { isLow: { $lt: ["$finalStock", { $ifNull: ["$minStock", zero] }] } } },
   ];
 }
 
@@ -81,6 +114,8 @@ function mapCurrentStockRows(rows: CurrentStockAggregateRow[]) {
     unit: r.unit,
     type: r.type,
     onHand: dec(r.onHand).toString(),
+    wipQuantity: dec(r.wipQuantity).toString(),
+    finalStock: dec(r.finalStock).toString(),
     previousMonthOnHand: dec(r.previousMonthOnHand).toString(),
     minStock: dec(r.minStock).toString(),
     isLow: r.isLow,
@@ -120,6 +155,91 @@ export async function getStockSummary(from: Date, to: Date, type?: ItemType) {
             ],
           },
         },
+        purchased: {
+          $sum: {
+            $cond: [
+              {
+                $and: [{ $gte: ["$businessDate", from] }, { $eq: ["$voucherType", "IMPORT_MATERIAL"] }],
+              },
+              "$signedQuantity",
+              zero,
+            ],
+          },
+        },
+        sold: {
+          $sum: {
+            $cond: [
+              {
+                $and: [{ $gte: ["$businessDate", from] }, { $eq: ["$voucherType", "EXPORT_PRODUCT"] }],
+              },
+              { $multiply: ["$signedQuantity", -1] },
+              zero,
+            ],
+          },
+        },
+        productionIssue: {
+          $sum: {
+            $cond: [
+              {
+                $and: [{ $gte: ["$businessDate", from] }, { $eq: ["$voucherType", "EXPORT_PROCESSING"] }],
+              },
+              { $multiply: ["$signedQuantity", -1] },
+              zero,
+            ],
+          },
+        },
+        productionReturn: {
+          $sum: {
+            $cond: [
+              {
+                $and: [{ $gte: ["$businessDate", from] }, { $eq: ["$voucherType", "PRODUCTION_RETURN"] }],
+              },
+              "$signedQuantity",
+              zero,
+            ],
+          },
+        },
+        productionReceipt: {
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $gte: ["$businessDate", from] },
+                  { $eq: ["$voucherType", "PRODUCTION_RECEIPT"] },
+                  { $gt: ["$signedQuantity", zero] },
+                ],
+              },
+              "$signedQuantity",
+              zero,
+            ],
+          },
+        },
+        otherIn: {
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $gte: ["$businessDate", from] },
+                  { $eq: ["$voucherType", "IMPORT_OTHER"] },
+                  { $gt: ["$signedQuantity", zero] },
+                ],
+              },
+              "$signedQuantity",
+              zero,
+            ],
+          },
+        },
+        otherOut: {
+          $sum: {
+            $cond: [
+              {
+                $and: [{ $gte: ["$businessDate", from] }, { $eq: ["$voucherType", "EXPORT_OTHER"] }],
+              },
+              { $multiply: ["$signedQuantity", -1] },
+              zero,
+            ],
+          },
+        },
       },
     },
     { $lookup: { from: "items", localField: "_id", foreignField: "_id", as: "item" } },
@@ -142,6 +262,13 @@ export async function getStockSummary(from: Date, to: Date, type?: ItemType) {
       opening: opening.toString(),
       in: inQty.toString(),
       out: outQty.toString(),
+      purchased: dec(r.purchased).toString(),
+      sold: dec(r.sold).toString(),
+      productionIssue: dec(r.productionIssue).toString(),
+      productionReturn: dec(r.productionReturn).toString(),
+      productionReceipt: dec(r.productionReceipt).toString(),
+      otherIn: dec(r.otherIn).toString(),
+      otherOut: dec(r.otherOut).toString(),
       closing: opening.plus(inQty).minus(outQty).toString(),
     };
   });
@@ -195,7 +322,7 @@ export type ReconStatus = "OVER" | "NO_NORM" | "UNDER" | "OK";
 /**
  * Monthly norm reconciliation ("YYYY-MM", Vietnam time):
  * - Products received from production in the month x their direct ACTIVE BOM => theoretical requirement
- * - Compared with BOM component movements posted by production receipts, plus legacy production issue vouchers
+ * - Compared with production issues net of returns, plus BOM component movements posted by legacy production receipts
  * * Items with excludeFromReconciliation are skipped.
  */
 export async function getMonthlyReconciliation(period: string, defaultTolerancePercent = 2, onlyAbnormal = false) {
@@ -228,7 +355,7 @@ export async function getMonthlyReconciliation(period: string, defaultToleranceP
       {
         $match: {
           period,
-          voucherType: { $in: ["EXPORT_PROCESSING", "PRODUCTION_RECEIPT"] },
+          voucherType: { $in: ["EXPORT_PROCESSING", "PRODUCTION_RETURN", "PRODUCTION_RECEIPT"] },
           itemId: { $in: components.map((item) => item._id) },
         },
       },
@@ -245,7 +372,9 @@ export async function getMonthlyReconciliation(period: string, defaultToleranceP
         $match: {
           $expr: {
             $or: [
-              { $eq: ["$voucherType", "EXPORT_PROCESSING"] },
+              {
+                $in: ["$voucherType", ["EXPORT_PROCESSING", "PRODUCTION_RETURN"]],
+              },
               {
                 $and: [
                   { $eq: ["$voucherType", "PRODUCTION_RECEIPT"] },

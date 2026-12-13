@@ -4,6 +4,7 @@ import {
   BOM_STATUS,
   ITEM_TYPE,
   isQuantityValidForUnit,
+  PRODUCTION_ORDER_STATUS,
   QTY_MAX_DECIMAL_PLACES,
   ROLE,
   SALE_PRODUCTION_LINE_NAMES,
@@ -128,6 +129,46 @@ export const voucherFilterSchema = z.object({
   search: z.string().trim().max(50).optional(),
   page: z.number().int().min(1).default(1),
   pageSize: z.number().int().min(1).max(100).default(20),
+});
+
+const productionLinesSchema = z
+  .array(
+    z.object({
+      itemId: objectId,
+      quantity: qty,
+    }),
+  )
+  .min(1)
+  .max(500)
+  .refine((lines) => new Set(lines.map((line) => line.itemId)).size === lines.length, {
+    message: "Production lines contain a duplicate item",
+  });
+
+export const productionOrderCreateSchema = z.object({
+  productId: objectId,
+  plannedQuantity: qty,
+  productionLine: z.enum(SALE_PRODUCTION_LINE_NAMES).optional(),
+  note: z.string().trim().max(1000).optional(),
+});
+export const productionOrderFilterSchema = z.object({
+  status: enumOf(PRODUCTION_ORDER_STATUS).optional(),
+  q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+export const productionOrderStatusSchema = z.object({
+  status: enumOf(PRODUCTION_ORDER_STATUS),
+  reason: z.string().trim().min(1).max(500).optional(),
+});
+export const productionIssueSchema = z.object({
+  voucherDate: z.coerce.date(),
+  lines: productionLinesSchema,
+});
+export const productionReturnSchema = productionIssueSchema;
+export const productionReceiptSchema = z.object({
+  voucherDate: z.coerce.date(),
+  quantity: qty,
+  consumptions: productionLinesSchema,
 });
 
 export const bomFilterSchema = z.object({ outputItemId: objectId.optional(), status: enumOf(BOM_STATUS).optional() });

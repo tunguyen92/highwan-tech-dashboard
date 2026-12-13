@@ -79,8 +79,28 @@ export function StockScreen() {
     if (allRows === null) return;
     downloadCsv(
       "ton-kho.csv",
-      [t("Code"), t("Name"), t("Spec"), t("UoM"), t("Current stock"), t("Previous month stock"), t("Minimum stock")],
-      allRows.map((r) => [r.code, r.name, r.spec ?? "", r.unit, r.onHand, r.previousMonthOnHand, r.minStock]),
+      [
+        t("Code"),
+        t("Name"),
+        t("Spec"),
+        t("UoM"),
+        t("Previous month stock"),
+        t("Current stock"),
+        t("On the production line"),
+        t("Final stock"),
+        t("Minimum stock"),
+      ],
+      allRows.map((r) => [
+        r.code,
+        r.name,
+        r.spec ?? "",
+        r.unit,
+        r.previousMonthOnHand,
+        r.onHand,
+        r.wipQuantity,
+        r.finalStock,
+        r.minStock,
+      ]),
     );
   }
 
@@ -89,7 +109,7 @@ export function StockScreen() {
       <PageCard
         title={t("Inventory")}
         description={t(
-          "Current stock of raw materials, semi-finished items and finished products, with alerts below the minimum level.",
+          "Previous month stock plus current stock plus production-line WIP, with alerts below the minimum level.",
         )}
         actions={
           <>
@@ -152,17 +172,19 @@ export function StockScreen() {
               <TableHead>{t("Name")}</TableHead>
               <TableHead>{t("Spec")}</TableHead>
               <TableHead>{t("UoM")}</TableHead>
-              <TableHead className="text-right">{t("Current stock")}</TableHead>
               <TableHead className="text-right">{t("Previous month stock")}</TableHead>
+              <TableHead className="text-right">{t("Current stock")}</TableHead>
+              <TableHead className="text-right">{t("On the production line")}</TableHead>
+              <TableHead className="text-right">{t("Final stock")}</TableHead>
               <TableHead className="text-right">{t("Minimum")}</TableHead>
               <TableHead>{t("Status")}</TableHead>
               <TableHead className="w-10" />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {loading ? <LoadingRows columns={9} /> : null}
+            {loading ? <LoadingRows columns={11} /> : null}
             {!loading && rows.length === 0 ? (
-              <EmptyRow columns={9} text={t(failed ? "Something went wrong, please try again." : "No items yet.")} />
+              <EmptyRow columns={11} text={t(failed ? "Something went wrong, please try again." : "No items yet.")} />
             ) : null}
             {!loading &&
               rows.map((row) => (
@@ -171,11 +193,15 @@ export function StockScreen() {
                   <TableCell>{row.name}</TableCell>
                   <TableCell>{row.spec || "-"}</TableCell>
                   <TableCell>{row.unit}</TableCell>
+                  <TableCell className="text-muted-foreground text-right tabular-nums">
+                    {formatQty(row.previousMonthOnHand)}
+                  </TableCell>
                   <TableCell className={`text-right font-medium tabular-nums ${row.isLow ? "text-destructive" : ""}`}>
                     {formatQty(row.onHand)}
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-right tabular-nums">
-                    {formatQty(row.previousMonthOnHand)}
+                  <TableCell className="text-right tabular-nums">{formatQty(row.wipQuantity)}</TableCell>
+                  <TableCell className={`text-right font-medium tabular-nums ${row.isLow ? "text-destructive" : ""}`}>
+                    {formatQty(row.finalStock)}
                   </TableCell>
                   <TableCell className="text-muted-foreground text-right tabular-nums">
                     {formatQty(row.minStock)}

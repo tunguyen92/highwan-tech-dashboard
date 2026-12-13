@@ -11,6 +11,7 @@ import { type IVoucher, VOUCHER_RULES, VOUCHER_STATUS, Voucher } from "@/server/
 
 import { explodeBom } from "./bom-explode";
 import { D, decimalsOf, isPositive, negate, vnPeriod, vnYear } from "./decimal";
+import { applyProductionVoucherChange } from "./production-order-voucher";
 
 type VoucherMovement = {
   lineNo: number;
@@ -23,15 +24,13 @@ type VoucherMovement = {
 /**
  * Updates stock and returns the balance after the movement.
  * - IN: adds (upserts the inventory row if missing)
- * - OUT: only subtracts when onHand >= qty (the condition is part of the update itself, so stock cannot go negative even when two vouchers run concurrently)
+ * - OUT: subtracts even when stock is insufficient, allowing negative balances
  */
 async function applyMovement(
   session: ClientSession,
   itemId: Types.ObjectId,
   direction: "IN" | "OUT",
   qty: Types.Decimal128,
-  errorCode: string,
-  itemCode: string,
 ): Promise<Types.Decimal128> {
   if (direction === "IN") {
     const inv = await Inventory.findOneAndUpdate(
@@ -39,15 +38,14 @@ async function applyMovement(
       { $inc: { onHand: qty } },
       { upsert: true, returnDocument: "after", session },
     );
-    return inv?.onHand;
+    return inv?.onHand ?? D("0");
   }
   const inv = await Inventory.findOneAndUpdate(
-    { itemId, onHand: { $gte: qty } },
+    { itemId },
     { $inc: { onHand: negate(qty) } },
-    { returnDocument: "after", session },
+    { upsert: true, returnDocument: "after", session },
   );
-  if (!inv) throw new Error(`${errorCode}:${itemCode}`);
-  return inv.onHand;
+  return inv?.onHand ?? negate(qty);
 }
 
 async function nextVoucherNo(session: ClientSession, prefix: string, date: Date) {
@@ -130,101 +128,106 @@ async function productionMovements(
   return { outputs, consumptions };
 }
 
+export async function confirmVoucherInTransaction(
+  voucherId: string,
+  userId: string,
+  session: ClientSession,
+  confirmedAt = new Date(),
+) {
+  // Atomically "claim" the voucher: confirming twice still succeeds only once
+  const v = await Voucher.findOneAndUpdate(
+    { _id: voucherId, status: VOUCHER_STATUS.DRAFT },
+    { $set: { status: VOUCHER_STATUS.CONFIRMED, confirmedBy: userId, confirmedAt } },
+    { returnDocument: "after", session },
+  );
+  if (!v) throw new Error("VOUCHER_NOT_DRAFT");
+  if (v.lines.length === 0) throw new Error("VOUCHER_EMPTY");
+  if (v.type === VOUCHER_TYPE.EXPORT_PROCESSING && !v.productionOrderId) throw new Error("VOUCHER_TYPE_DEPRECATED");
+  if (v.type === VOUCHER_TYPE.PRODUCTION_RETURN && !v.productionOrderId) {
+    throw new Error("PRODUCTION_VOUCHER_REQUIRES_ORDER");
+  }
+
+  const rule = VOUCHER_RULES[v.type];
+
+  // Validate items against their current records
+  const items = await Item.find({ _id: { $in: v.lines.map((l) => l.itemId) } }).session(session);
+  const byId = new Map(items.map((i) => [String(i._id), i]));
+  for (const l of v.lines) {
+    const it = byId.get(String(l.itemId));
+    if (!it) throw new Error(`ITEM_NOT_FOUND:${l.itemCode}`);
+    if (!it.isActive) throw new Error(`ITEM_INACTIVE:${it.code}`);
+    if (!rule.allowed.includes(it.type)) {
+      throw new Error(`ITEM_TYPE_NOT_ALLOWED:${it.code}`);
+    }
+    if (!isPositive(l.quantity)) throw new Error(`QTY_MUST_BE_POSITIVE:${it.code}`);
+    if (decimalsOf(l.quantity) > maxQuantityDecimalPlacesForUnit(it.unit)) {
+      throw new Error(`QTY_TOO_MANY_DECIMALS:${it.code}`);
+    }
+    if (l.remarkQuantity) {
+      if (!l.remarkUnit) throw new Error(`REMARK_UNIT_REQUIRED:${it.code}`);
+      if (decimalsOf(l.remarkQuantity) > maxQuantityDecimalPlacesForUnit(l.remarkUnit)) {
+        throw new Error(`QTY_TOO_MANY_DECIMALS:${it.code}`);
+      }
+    }
+  }
+
+  v.voucherNo =
+    v.type === "PRODUCTION_RECEIPT"
+      ? productionVoucherNo(confirmedAt)
+      : await nextVoucherNo(session, rule.prefix, v.voucherDate);
+  const voucherNo = v.voucherNo;
+  if (!voucherNo) throw new Error("VOUCHER_NUMBER_MISSING");
+  await v.save({ session });
+
+  const movements: VoucherMovement[] =
+    v.type === VOUCHER_TYPE.PRODUCTION_RECEIPT && !v.productionOrderId
+      ? await productionMovements(v, session).then(({ outputs, consumptions }) => [...consumptions, ...outputs])
+      : v.lines.map((line) => ({
+          lineNo: line.lineNo,
+          itemId: line.itemId,
+          itemCode: line.itemCode,
+          direction: rule.direction,
+          quantity: line.quantity,
+        }));
+  movements.sort(
+    (a, b) =>
+      String(a.itemId).localeCompare(String(b.itemId)) ||
+      (a.direction === "OUT" ? 0 : 1) - (b.direction === "OUT" ? 0 : 1) ||
+      a.lineNo - b.lineNo,
+  );
+
+  const txs: Partial<IStockTransaction>[] = [];
+  for (const l of movements) {
+    const balance = await applyMovement(session, l.itemId, l.direction, l.quantity);
+    txs.push({
+      kind: "POST",
+      voucherId: v._id,
+      voucherNo,
+      voucherType: v.type,
+      lineNo: l.lineNo,
+      itemId: l.itemId,
+      itemCode: l.itemCode,
+      direction: l.direction,
+      quantity: l.quantity,
+      signedQuantity: l.direction === "IN" ? l.quantity : negate(l.quantity),
+      balanceAfter: balance,
+      businessDate: v.voucherDate,
+      period: v.period,
+      createdBy: new Types.ObjectId(userId),
+    });
+  }
+  await StockTransaction.insertMany(txs, { session, ordered: true });
+  await applyProductionVoucherChange(v, 1, session);
+  return v.toObject();
+}
+
 /** Confirms a voucher: posts to the stock ledger in a single transaction */
 export async function confirmVoucher(voucherId: string, userId: string) {
   const session = await mongoose.startSession();
   try {
     let result: IVoucher | undefined;
     await session.withTransaction(async () => {
-      // Atomically "claim" the voucher: confirming twice still succeeds only once
-      const confirmedAt = new Date();
-      const v = await Voucher.findOneAndUpdate(
-        { _id: voucherId, status: VOUCHER_STATUS.DRAFT },
-        { $set: { status: VOUCHER_STATUS.CONFIRMED, confirmedBy: userId, confirmedAt } },
-        { returnDocument: "after", session },
-      );
-      if (!v) throw new Error("VOUCHER_NOT_DRAFT");
-      if (v.lines.length === 0) throw new Error("VOUCHER_EMPTY");
-      if (v.type === VOUCHER_TYPE.EXPORT_PROCESSING) throw new Error("VOUCHER_TYPE_DEPRECATED");
-
-      const rule = VOUCHER_RULES[v.type];
-
-      // Validate items against their current records
-      const items = await Item.find({ _id: { $in: v.lines.map((l) => l.itemId) } }).session(session);
-      const byId = new Map(items.map((i) => [String(i._id), i]));
-      for (const l of v.lines) {
-        const it = byId.get(String(l.itemId));
-        if (!it) throw new Error(`ITEM_NOT_FOUND:${l.itemCode}`);
-        if (!it.isActive) throw new Error(`ITEM_INACTIVE:${it.code}`);
-        if (!rule.allowed.includes(it.type)) {
-          throw new Error(`ITEM_TYPE_NOT_ALLOWED:${it.code}`);
-        }
-        if (!isPositive(l.quantity)) throw new Error(`QTY_MUST_BE_POSITIVE:${it.code}`);
-        if (decimalsOf(l.quantity) > maxQuantityDecimalPlacesForUnit(it.unit)) {
-          throw new Error(`QTY_TOO_MANY_DECIMALS:${it.code}`);
-        }
-        if (l.remarkQuantity) {
-          if (!l.remarkUnit) throw new Error(`REMARK_UNIT_REQUIRED:${it.code}`);
-          if (decimalsOf(l.remarkQuantity) > maxQuantityDecimalPlacesForUnit(l.remarkUnit)) {
-            throw new Error(`QTY_TOO_MANY_DECIMALS:${it.code}`);
-          }
-        }
-      }
-
-      v.voucherNo =
-        v.type === "PRODUCTION_RECEIPT"
-          ? productionVoucherNo(confirmedAt)
-          : await nextVoucherNo(session, rule.prefix, v.voucherDate);
-      const voucherNo = v.voucherNo;
-      if (!voucherNo) throw new Error("VOUCHER_NUMBER_MISSING");
-      await v.save({ session });
-
-      const movements: VoucherMovement[] =
-        v.type === VOUCHER_TYPE.PRODUCTION_RECEIPT
-          ? await productionMovements(v, session).then(({ outputs, consumptions }) => [...consumptions, ...outputs])
-          : v.lines.map((line) => ({
-              lineNo: line.lineNo,
-              itemId: line.itemId,
-              itemCode: line.itemCode,
-              direction: rule.direction,
-              quantity: line.quantity,
-            }));
-      movements.sort(
-        (a, b) =>
-          String(a.itemId).localeCompare(String(b.itemId)) ||
-          (a.direction === "OUT" ? 0 : 1) - (b.direction === "OUT" ? 0 : 1) ||
-          a.lineNo - b.lineNo,
-      );
-
-      const txs: Partial<IStockTransaction>[] = [];
-      for (const l of movements) {
-        const balance = await applyMovement(
-          session,
-          l.itemId,
-          l.direction,
-          l.quantity,
-          "INSUFFICIENT_STOCK",
-          l.itemCode,
-        );
-        txs.push({
-          kind: "POST",
-          voucherId: v._id,
-          voucherNo,
-          voucherType: v.type,
-          lineNo: l.lineNo,
-          itemId: l.itemId,
-          itemCode: l.itemCode,
-          direction: l.direction,
-          quantity: l.quantity,
-          signedQuantity: l.direction === "IN" ? l.quantity : negate(l.quantity),
-          balanceAfter: balance,
-          businessDate: v.voucherDate,
-          period: v.period,
-          createdBy: new Types.ObjectId(userId),
-        });
-      }
-      await StockTransaction.insertMany(txs, { session, ordered: true });
-      result = v.toObject();
+      result = await confirmVoucherInTransaction(voucherId, userId, session);
     });
     if (!result) throw new Error("VOUCHER_CONFIRMATION_FAILED");
     return result;
@@ -236,7 +239,7 @@ export async function confirmVoucher(voucherId: string, userId: string) {
 /**
  * Cancels a confirmed voucher: writes REVERSAL transactions, history is never deleted.
  * - Reverses every movement created by the voucher, including BOM component consumption on production receipts.
- * - Fails with INSUFFICIENT_STOCK_FOR_CANCEL when reversing an IN would make stock negative.
+ * - Negative stock is allowed, including reversals.
  * - Reversals are dated on the CANCELLATION date (already-reported past periods are not altered).
  */
 export async function cancelVoucher(voucherId: string, userId: string, reason: string) {
@@ -266,14 +269,7 @@ export async function cancelVoucher(voucherId: string, userId: string, reason: s
       const txs: Partial<IStockTransaction>[] = [];
       for (const o of originals) {
         const dir = o.direction === "IN" ? "OUT" : "IN";
-        const balance = await applyMovement(
-          session,
-          o.itemId,
-          dir,
-          o.quantity,
-          "INSUFFICIENT_STOCK_FOR_CANCEL",
-          o.itemCode,
-        );
+        const balance = await applyMovement(session, o.itemId, dir, o.quantity);
         txs.push({
           kind: "REVERSAL",
           voucherId: v._id,
@@ -293,6 +289,7 @@ export async function cancelVoucher(voucherId: string, userId: string, reason: s
         });
       }
       await StockTransaction.insertMany(txs, { session, ordered: true });
+      await applyProductionVoucherChange(v, -1, session);
     });
   } finally {
     await session.endSession();

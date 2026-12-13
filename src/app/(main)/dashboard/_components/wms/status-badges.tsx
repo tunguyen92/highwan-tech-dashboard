@@ -7,6 +7,8 @@ import {
   type BomStatus,
   ITEM_TYPE_LABEL,
   type ItemType,
+  PRODUCTION_ORDER_STATUS_LABEL,
+  type ProductionOrderStatus,
   VOUCHER_STATUS_LABEL,
   type VoucherStatus,
 } from "@/lib/wms/constants";
@@ -50,6 +52,30 @@ export function ItemTypeBadge({ type }: { type: ItemType }) {
       {t(ITEM_TYPE_LABEL[type])}
     </Badge>
   );
+}
+
+export function ProductionOrderStatusBadge({ status }: { status: ProductionOrderStatus }) {
+  const t = useT();
+  if (status === "CANCELLED") return <Badge variant="destructive">{t(PRODUCTION_ORDER_STATUS_LABEL[status])}</Badge>;
+  if (status === "COMPLETED")
+    return (
+      <Badge variant="outline" className={successBadgeClassName}>
+        {t(PRODUCTION_ORDER_STATUS_LABEL[status])}
+      </Badge>
+    );
+  if (status === "RUNNING")
+    return (
+      <Badge variant="outline" className="border-status-info-border bg-status-info text-status-info-foreground">
+        {t(PRODUCTION_ORDER_STATUS_LABEL[status])}
+      </Badge>
+    );
+  if (status === "PAUSED")
+    return (
+      <Badge variant="outline" className={amberBadgeClassName}>
+        {t(PRODUCTION_ORDER_STATUS_LABEL[status])}
+      </Badge>
+    );
+  return <Badge variant="secondary">{t(PRODUCTION_ORDER_STATUS_LABEL[status])}</Badge>;
 }
 
 const RECON_LABEL: Record<ReconStatus, string> = {

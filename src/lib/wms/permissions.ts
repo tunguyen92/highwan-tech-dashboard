@@ -11,12 +11,14 @@ export type Permission =
   | "voucher:write"
   | "voucher:confirm"
   | "voucher:cancel"
+  | "production:read"
+  | "production:write"
   | "report:read"
   | "sale-amount:read"
   | "overview:read"
   | "user:manage";
 
-const READ: Permission[] = ["item:read", "bom:read", "voucher:read", "report:read"];
+const READ: Permission[] = ["item:read", "bom:read", "voucher:read", "production:read", "report:read"];
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   ADMIN: [
@@ -28,6 +30,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "voucher:write",
     "voucher:confirm",
     "voucher:cancel",
+    "production:write",
     "overview:read",
     "sale-amount:read",
     "user:manage", // Adminstrator-only overview dashboard
@@ -40,10 +43,11 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "voucher:write",
     "voucher:confirm",
     "voucher:cancel",
+    "production:write",
     "overview:read",
   ],
   // Storekeepers can manage items and confirm vouchers, but only managers can cancel vouchers.
-  STOREKEEPER: [...READ, "item:write", "voucher:write", "voucher:confirm"],
+  STOREKEEPER: [...READ, "item:write", "voucher:write", "voucher:confirm", "production:write"],
   VIEWER: READ,
 };
 

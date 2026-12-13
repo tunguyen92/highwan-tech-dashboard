@@ -69,8 +69,10 @@ Mở http://localhost:3000, đăng nhập bằng ADMIN_USERNAME / ADMIN_PASSWORD
 1.  _Mã hàng_ (Danh mục → Mã hàng): nguyên liệu, bán thành phẩm, thành phẩm. Chọn đúng đơn vị và số chữ số lẻ ngay từ đầu (sau khi dùng sẽ bị khóa).
 2.  _Định mức_ (Danh mục → Định mức): tạo bản nháp, thêm thành phần (có thể dán từ Excel), xem _Cây khai triển_, rồi _Kích hoạt_. Kích hoạt các bán thành phẩm trước, thành phẩm sau.
 3.  _Phiếu nhập nguyên liệu_ để đưa tồn đầu kỳ vào hệ thống (hoặc dùng “Nhập khác” kèm ghi chú “Tồn đầu kỳ”).
-4.  Bắt đầu lập phiếu hằng ngày.
-5.  _Người dùng_ (Hệ thống → Người dùng): tạo tài khoản cho thủ kho, quản lý, người chỉ xem.
+4.  _Lệnh sản xuất_ (Sản xuất → Lệnh sản xuất): tạo từ BOM đang áp dụng, bắt đầu lệnh, xuất vật tư thực tế. Khi đổi chuyền, tạm dừng lệnh cũ kèm lý do; WIP vẫn lưu theo mã lệnh.
+5.  Khi hoàn sản lượng, nhập thành phẩm qua LSX và ghi vật tư thực tế tiêu hao. Vật tư chưa dùng được hoàn qua phiếu riêng “Hoàn từ sản xuất”.
+6.  Bắt đầu lập các phiếu nhập/xuất ngoài sản xuất hằng ngày.
+7.  _Người dùng_ (Hệ thống → Người dùng): tạo tài khoản cho thủ kho, quản lý, người chỉ xem.
 
 ## 5. Các lệnh
 

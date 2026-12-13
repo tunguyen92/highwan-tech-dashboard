@@ -117,6 +117,19 @@ export const sidebarItems: NavGroup[] = [
   },
   {
     id: 2,
+    label: "Production",
+    items: [
+      {
+        id: "production-orders",
+        title: "Production orders",
+        url: "/dashboard/production-orders",
+        icon: Forklift,
+        permission: "production:read",
+      },
+    ],
+  },
+  {
+    id: 3,
     label: "Catalog",
     items: [
       {
@@ -136,7 +149,7 @@ export const sidebarItems: NavGroup[] = [
     ],
   },
   {
-    id: 3,
+    id: 4,
     label: "Reports",
     items: [
       {
@@ -163,7 +176,7 @@ export const sidebarItems: NavGroup[] = [
     ],
   },
   {
-    id: 4,
+    id: 5,
     label: "System",
     items: [
       {
