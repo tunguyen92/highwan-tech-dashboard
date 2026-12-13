@@ -227,14 +227,19 @@ export function SaleAmountReport() {
         </Field>
       </div>
 
-      <Tabs defaultValue={SALE_PRODUCTION_LINES[0].name} className="gap-0 px-4">
-        <TabsList variant="line" className="w-full justify-start overflow-x-auto border-b px-0">
-          {SALE_PRODUCTION_LINES.map((line) => (
-            <TabsTrigger key={line.name} value={line.name}>
-              {line.name}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+      <Tabs defaultValue={SALE_PRODUCTION_LINES[0].name} className="min-w-0 gap-0 px-4">
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium">{t("Production line")}</span>
+          <div className="min-w-0 overflow-x-auto pb-1">
+            <TabsList aria-label={t("Production line")} className="h-10 min-w-full justify-start gap-1 p-1 sm:min-w-0">
+              {SALE_PRODUCTION_LINES.map((line) => (
+                <TabsTrigger key={line.name} value={line.name} className="h-full flex-none px-4">
+                  {line.name}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+        </div>
         {SALE_PRODUCTION_LINES.map((line) => (
           <TabsContent key={line.name} value={line.name} className="pt-4">
             <SaleAmountTable

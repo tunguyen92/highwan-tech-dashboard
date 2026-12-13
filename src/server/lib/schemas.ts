@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   BOM_STATUS,
+  DEFAULT_RECONCILIATION_TOLERANCE_PERCENT,
   ITEM_TYPE,
   isQuantityValidForUnit,
   PRODUCTION_ORDER_STATUS,
@@ -192,7 +193,7 @@ export const purchaseSalesSchema = reportDateRangeSchema.refine((value) => value
 });
 export const reconciliationSchema = z.object({
   period: periodStr,
-  tolerancePercent: z.number().min(0).max(100).default(2),
+  tolerancePercent: z.number().min(0).max(100).default(DEFAULT_RECONCILIATION_TOLERANCE_PERCENT),
   onlyAbnormal: z.boolean().default(false),
 });
 export const currentStockSchema = z.object({

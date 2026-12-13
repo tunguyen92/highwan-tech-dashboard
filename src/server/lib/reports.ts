@@ -1,7 +1,13 @@
 import Decimal from "decimal.js";
 import { type PipelineStage, Types } from "mongoose";
 
-import { ITEM_TYPE, type ItemType, VOUCHER_STATUS, VOUCHER_TYPE } from "@/lib/wms/constants";
+import {
+  DEFAULT_RECONCILIATION_TOLERANCE_PERCENT,
+  ITEM_TYPE,
+  type ItemType,
+  VOUCHER_STATUS,
+  VOUCHER_TYPE,
+} from "@/lib/wms/constants";
 import { Item } from "@/server/models/item";
 import { StockTransaction } from "@/server/models/stock-transaction";
 import { Voucher } from "@/server/models/voucher";
@@ -325,7 +331,11 @@ export type ReconStatus = "OVER" | "NO_NORM" | "UNDER" | "OK";
  * - Compared with production issues net of returns, plus BOM component movements posted by legacy production receipts
  * * Items with excludeFromReconciliation are skipped.
  */
-export async function getMonthlyReconciliation(period: string, defaultTolerancePercent = 2, onlyAbnormal = false) {
+export async function getMonthlyReconciliation(
+  period: string,
+  defaultTolerancePercent = DEFAULT_RECONCILIATION_TOLERANCE_PERCENT,
+  onlyAbnormal = false,
+) {
   const [outputs, components] = await Promise.all([
     Item.find({ type: { $ne: ITEM_TYPE.MATERIAL } }, "_id").lean(),
     Item.find({}, "_id").lean(),

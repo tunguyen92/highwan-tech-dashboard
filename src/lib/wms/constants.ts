@@ -32,6 +32,7 @@ export function saleProductionLineFromVoucherNo(voucherNo: string): SaleProducti
 }
 
 export const QTY_MAX_DECIMAL_PLACES = 10;
+export const DEFAULT_RECONCILIATION_TOLERANCE_PERCENT = 0.03;
 
 export const maxQuantityDecimalPlacesForUnit = (unit: string) =>
   unit.trim().toUpperCase() === "M" || unit.trim().toUpperCase() === "KG" ? QTY_MAX_DECIMAL_PLACES : 0;

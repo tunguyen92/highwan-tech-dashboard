@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n/provider";
 import { unwrapAs } from "@/lib/wms/action-client";
+import { DEFAULT_RECONCILIATION_TOLERANCE_PERCENT } from "@/lib/wms/constants";
 import { downloadCsv } from "@/lib/wms/csv";
 import { currentPeriod, formatQty } from "@/lib/wms/format";
 import type { ReconResult } from "@/lib/wms/types";
@@ -33,7 +34,7 @@ const STATUS_TEXT = {
 export function ReconciliationReport() {
   const t = useT();
   const [period, setPeriod] = useState(currentPeriod());
-  const [tolerance, setTolerance] = useState("2");
+  const [tolerance, setTolerance] = useState(String(DEFAULT_RECONCILIATION_TOLERANCE_PERCENT));
   const [onlyAbnormal, setOnlyAbnormal] = useState(false);
 
   const { data, loading, failed, refreshing, reload, fetchFresh } = useCachedLoad(

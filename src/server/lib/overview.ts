@@ -58,7 +58,7 @@ export async function getOverview() {
       .sort({ updatedAt: -1 })
       .limit(8)
       .lean(),
-    getMonthlyReconciliation(period, 2, true),
+    getMonthlyReconciliation(period, undefined, true),
   ]);
 
   const low = stock.filter((r) => r.isLow);
