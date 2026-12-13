@@ -46,9 +46,14 @@ export function VoucherSheetFields({
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
       <Field>
         <FieldLabel htmlFor="v-type">{t("Voucher type")}</FieldLabel>
-        <Select value={type} onValueChange={(value) => onTypeChange(value as VoucherType)} disabled={disabled}>
+        <Select
+          key={type}
+          value={type}
+          onValueChange={(value) => onTypeChange(value as VoucherType)}
+          disabled={disabled}
+        >
           <SelectTrigger id="v-type" className="w-full">
-            <SelectValue />
+            <SelectValue>{t(VOUCHER_TYPE_LABEL[type])}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
@@ -79,12 +84,15 @@ export function VoucherSheetFields({
         <Field>
           <FieldLabel htmlFor="v-issue-reason">{t("Issue reason")}</FieldLabel>
           <Select
+            key={issueReason}
             value={issueReason}
             onValueChange={(value) => onIssueReasonChange(value as VoucherIssueReason)}
             disabled={disabled}
           >
             <SelectTrigger id="v-issue-reason" className="w-full">
-              <SelectValue />
+              <SelectValue>
+                {issueReason ? t(VOUCHER_ISSUE_REASON_LABEL[issueReason]) : t("Select issue reason")}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>

@@ -53,6 +53,7 @@ export type VoucherRemarkUnit = (typeof VOUCHER_REMARK_UNIT)[keyof typeof VOUCHE
 
 export const VOUCHER_ISSUE_REASONS = {
   PROCESSING_DELIVERY: "Xuất sản xuất",
+  PROCESSING_SUBCONTRACT: "Xuất hàng gia công",
   SAMPLE: "Hàng mẫu",
   NOT_GOOD: "Hàng Not good",
   RETURN_NOT_GOOD: "Trả hàng Not good",
@@ -62,6 +63,7 @@ export type VoucherIssueReason = keyof typeof VOUCHER_ISSUE_REASONS;
 export const DEFAULT_VOUCHER_ISSUE_REASON: VoucherIssueReason = "PROCESSING_DELIVERY";
 export const VOUCHER_ISSUE_REASON_LABEL: Record<VoucherIssueReason, string> = {
   PROCESSING_DELIVERY: "Production issue",
+  PROCESSING_SUBCONTRACT: "Subcontract processing",
   SAMPLE: "Samples",
   NOT_GOOD: "Not good goods",
   RETURN_NOT_GOOD: "Return not good goods",

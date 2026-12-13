@@ -1,7 +1,7 @@
 "use client";
 
 import { ClipboardPaste, Plus, Trash2 } from "lucide-react";
-import type { UseFormReturn } from "react-hook-form";
+import { type UseFormReturn, useWatch } from "react-hook-form";
 
 import { CalendarDatePicker } from "@/components/calendar-date-picker";
 import { Button } from "@/components/ui/button";
@@ -58,9 +58,9 @@ export function GoodsIssueDetails({
   onTypeChange: (type: VoucherType) => void;
 }) {
   const t = useT();
-  const type = form.watch("type");
-  const date = form.watch("date");
-  const issueReason = form.watch("issueReason");
+  const type = useWatch({ control: form.control, name: "type" });
+  const date = useWatch({ control: form.control, name: "date" });
+  const issueReason = useWatch({ control: form.control, name: "issueReason" });
 
   return (
     <Card className="gap-0">
@@ -77,7 +77,7 @@ export function GoodsIssueDetails({
               disabled={!editable || itemsLoading}
             >
               <SelectTrigger id="voucher-type">
-                <SelectValue />
+                <SelectValue>{t(VOUCHER_TYPE_LABEL[type])}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -123,7 +123,7 @@ export function GoodsIssueDetails({
               disabled={!editable}
             >
               <SelectTrigger id="voucher-issue-reason" className="w-full">
-                <SelectValue />
+                <SelectValue>{t(VOUCHER_ISSUE_REASON_LABEL[issueReason])}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>

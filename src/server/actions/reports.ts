@@ -12,7 +12,7 @@ import {
   getStockSummary,
   vnDayStart,
 } from "@/server/lib/reports";
-import { getSaleAmount, getSaleAmounts, nextSaleAmountDocumentNumber } from "@/server/lib/sale-amount";
+import { getSaleAmounts, nextSaleAmountDocumentNumber } from "@/server/lib/sale-amount";
 import {
   currentStockPageSchema,
   currentStockSchema,
@@ -61,7 +61,7 @@ export async function saleAmountAction(input: unknown) {
     const d = saleAmountSchema.parse(input);
     const periodRange = saleAmountPeriodRange(d.period);
     const r = range(periodRange.from, periodRange.to);
-    return getSaleAmount(r.from, r.to, d.productionLine);
+    return getSaleAmounts(r.from, r.to);
   });
 }
 

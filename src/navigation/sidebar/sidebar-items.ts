@@ -89,7 +89,7 @@ export interface NavGroup {
 export const sidebarItems: NavGroup[] = [
   {
     id: 1,
-    label: "Warehouse",
+    label: "Operations",
     items: [
       {
         id: "overview",
@@ -113,12 +113,6 @@ export const sidebarItems: NavGroup[] = [
         icon: FileUp,
         permission: "voucher:read",
       },
-    ],
-  },
-  {
-    id: 2,
-    label: "Production",
-    items: [
       {
         id: "production-orders",
         title: "Production orders",
@@ -134,7 +128,7 @@ export const sidebarItems: NavGroup[] = [
     items: [
       {
         id: "items",
-        title: "Items",
+        title: "Materials and goods",
         url: "/dashboard/items",
         icon: Package,
         permission: "item:read",

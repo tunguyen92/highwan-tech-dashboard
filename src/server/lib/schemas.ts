@@ -184,9 +184,7 @@ const reportDateRangeSchema = z.object({
   to: z.iso.date(),
 });
 const saleAmountPeriodSchema = z.object({ period: periodStr });
-export const saleAmountSchema = saleAmountPeriodSchema.extend({
-  productionLine: z.enum(SALE_PRODUCTION_LINE_NAMES),
-});
+export const saleAmountSchema = saleAmountPeriodSchema;
 export const saleAmountExportSchema = saleAmountPeriodSchema;
 export const purchaseSalesSchema = reportDateRangeSchema.refine((value) => value.from <= value.to, {
   path: ["to"],

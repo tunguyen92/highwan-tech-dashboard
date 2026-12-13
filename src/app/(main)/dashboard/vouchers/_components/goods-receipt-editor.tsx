@@ -351,7 +351,7 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
                   disabled={!editable || itemsLoading}
                 >
                   <SelectTrigger id="receipt-type">
-                    <SelectValue />
+                    <SelectValue>{t(VOUCHER_TYPE_LABEL[type])}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
