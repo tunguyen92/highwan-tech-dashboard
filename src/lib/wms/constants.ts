@@ -13,6 +13,15 @@ export const ITEM_TYPE_LABEL: Record<ItemType, string> = {
 
 export const SALE_PRODUCTION_LINE_NAMES = ["BIDET", "LW/BT", "LW ASSY", "FUSE ASSY", "AL"] as const;
 export type SaleProductionLine = (typeof SALE_PRODUCTION_LINE_NAMES)[number];
+
+export function productionLineValues(productionLine: string) {
+  return productionLine === "LW/BT" ? ["LW/BT", "LW-BT"] : [productionLine];
+}
+
+export function itemMatchesProductionLine(itemProductionLine: string | undefined, productionLine: string) {
+  return productionLineValues(productionLine).includes(itemProductionLine ?? "");
+}
+
 export const PRODUCTION_ORDER_BATCH_LIMIT = 50;
 
 export const SALE_PRODUCTION_LINES = [

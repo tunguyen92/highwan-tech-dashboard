@@ -17,6 +17,8 @@ import { invalidateWmsAfter, unwrapAs } from "@/lib/wms/action-client";
 import {
   DEFAULT_VOUCHER_ISSUE_REASON,
   isQuantityValidForUnit,
+  itemMatchesProductionLine,
+  saleProductionLineFromVoucherNo,
   VOUCHER_RULES,
   type VoucherType,
 } from "@/lib/wms/constants";
@@ -98,12 +100,21 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
 
   const itemById = new Map(items.map((item) => [item._id, item]));
   const rule = VOUCHER_RULES[type];
+  const productionLine = type === "EXPORT_PRODUCT" ? saleProductionLineFromVoucherNo(documentNumber) : null;
+  const selectedItemIds = new Set(lines.flatMap((line) => (line.itemId ? [line.itemId] : [])));
   const types = (Object.keys(VOUCHER_RULES) as VoucherType[]).filter(
     (voucherType) =>
       VOUCHER_RULES[voucherType].direction === direction &&
       (voucherType !== "EXPORT_PROCESSING" || loaded?.type === voucherType),
   );
-  const pickerItems = items.filter((item) => item.isStocked && rule.allowed.includes(item.type));
+  const pickerItems = items.filter(
+    (item) =>
+      item.isStocked &&
+      rule.allowed.includes(item.type) &&
+      (!productionLine ||
+        selectedItemIds.has(item._id) ||
+        itemMatchesProductionLine(item.productionLine, productionLine)),
+  );
   const status = loaded?.direction === direction ? loaded.status : "DRAFT";
   const editable = canWrite && status === "DRAFT" && (!currentId || loaded?.direction === direction);
   const paperLines = lines.map((line) => ({
@@ -115,6 +126,21 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
   }));
   const total = sumQuantities(lines, itemById);
   const listUrl = "/dashboard/vouchers/export";
+
+  useEffect(() => {
+    if (!productionLine || currentId) return;
+    const itemsById = new Map(items.map((item) => [item._id, item]));
+    let cleared = false;
+    form.getValues("lines").forEach((line, index) => {
+      const item = line.itemId ? itemsById.get(line.itemId) : undefined;
+      if (item && !itemMatchesProductionLine(item.productionLine, productionLine)) {
+        form.setValue(`lines.${index}.itemId`, null, { shouldDirty: true });
+        form.setValue(`lines.${index}.quantity`, "", { shouldDirty: true });
+        cleared = true;
+      }
+    });
+    if (cleared) toast.info(t("Items not on the selected production line were cleared."));
+  }, [currentId, form, items, productionLine, t]);
 
   function patchLine(key: number, patch: Partial<VoucherDocumentLine>) {
     const index = form.getValues("lines").findIndex((line) => line.key === key);

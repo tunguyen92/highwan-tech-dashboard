@@ -1,6 +1,6 @@
 import type { Types } from "mongoose";
 
-import { maxQuantityDecimalPlacesForUnit } from "@/lib/wms/constants";
+import { type ItemType, maxQuantityDecimalPlacesForUnit, productionLineValues } from "@/lib/wms/constants";
 import { Bom } from "@/server/models/bom";
 import { Inventory } from "@/server/models/inventory";
 import { Item } from "@/server/models/item";
@@ -25,11 +25,19 @@ export async function isItemReferenced(itemId: string | Types.ObjectId) {
   return Boolean(tx || voucher || bom);
 }
 
-type ItemListFilter = { type?: string; q?: string; includeInactive: boolean };
+type ItemListFilter = {
+  type?: ItemType;
+  types?: ItemType[];
+  productionLine?: string;
+  q?: string;
+  includeInactive: boolean;
+};
 
 function buildItemFilter(f: ItemListFilter) {
   const filter: any = {};
   if (f.type) filter.type = f.type;
+  else if (f.types) filter.type = { $in: f.types };
+  if (f.productionLine) filter.productionLine = { $in: productionLineValues(f.productionLine) };
   if (!f.includeInactive) filter.isActive = true;
   if (f.q) {
     const re = new RegExp(escapeRegex(f.q), "i");

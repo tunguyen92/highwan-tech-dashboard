@@ -34,7 +34,7 @@ export function CreateBomDialog({ open, onOpenChange }: { open: boolean; onOpenC
   const t = useT();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { items, loading: itemsLoading } = useItems();
+  const { items, loading: itemsLoading } = useItems({ types: ["PRODUCT", "SEMI"] });
   const form = useForm<CreateBomFormValues>({
     resolver: zodResolver(createBomFormSchema),
     mode: "onChange",

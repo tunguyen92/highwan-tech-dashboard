@@ -20,6 +20,8 @@ import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
 import {
   DEFAULT_VOUCHER_ISSUE_REASON,
   isQuantityValidForUnit,
+  itemMatchesProductionLine,
+  saleProductionLineFromVoucherNo,
   VOUCHER_ISSUE_REASONS,
   VOUCHER_REMARK_UNIT,
   VOUCHER_RULES,
@@ -144,13 +146,38 @@ export function VoucherSheet({
   const status = loaded?.status ?? "DRAFT";
   const editable = status === "DRAFT" && canWrite;
   const rule = VOUCHER_RULES[type];
+  const productionLine =
+    direction === "OUT" && type === "EXPORT_PRODUCT" ? saleProductionLineFromVoucherNo(documentNumber) : null;
   const itemById = new Map(items.map((item) => [item._id, item]));
-  const pickerItems = items.filter((item) => item.isStocked && rule.allowed.includes(item.type));
+  const selectedItemIds = new Set((lines ?? []).flatMap((line) => (line.itemId ? [line.itemId] : [])));
+  const pickerItems = items.filter(
+    (item) =>
+      item.isStocked &&
+      rule.allowed.includes(item.type) &&
+      (!productionLine ||
+        selectedItemIds.has(item._id) ||
+        itemMatchesProductionLine(item.productionLine, productionLine)),
+  );
   const typesOfDirection = (Object.keys(VOUCHER_RULES) as VoucherType[]).filter(
     (voucherType) =>
       VOUCHER_RULES[voucherType].direction === direction &&
       (voucherType !== "EXPORT_PROCESSING" || loaded?.type === voucherType),
   );
+
+  useEffect(() => {
+    if (!productionLine || direction !== "OUT" || currentId) return;
+    const itemsById = new Map(items.map((item) => [item._id, item]));
+    let cleared = false;
+    form.getValues("lines").forEach((line, index) => {
+      const item = line.itemId ? itemsById.get(line.itemId) : undefined;
+      if (item && !itemMatchesProductionLine(item.productionLine, productionLine)) {
+        form.setValue(`lines.${index}.itemId`, null, { shouldDirty: true });
+        form.setValue(`lines.${index}.quantity`, "", { shouldDirty: true });
+        cleared = true;
+      }
+    });
+    if (cleared) toast.info(t("Items not on the selected production line were cleared."));
+  }, [currentId, direction, form, items, productionLine, t]);
 
   function patchLine(index: number, patch: Partial<VoucherSheetLine>) {
     const options = { shouldDirty: true };

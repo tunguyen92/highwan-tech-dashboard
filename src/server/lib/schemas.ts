@@ -82,6 +82,8 @@ export const itemUpdateSchema = itemBaseSchema.partial().superRefine(({ unit, mi
 });
 export const itemFilterSchema = z.object({
   type: enumOf(ITEM_TYPE).optional(),
+  types: z.array(enumOf(ITEM_TYPE)).min(1).optional(),
+  productionLine: z.string().trim().min(1).max(100).optional(),
   q: z.string().trim().max(100).optional(),
   includeInactive: z.boolean().default(false),
 });

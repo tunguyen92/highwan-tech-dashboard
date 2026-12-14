@@ -32,7 +32,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n/provider";
 import { invalidateWmsAfter, unwrap } from "@/lib/wms/action-client";
-import { isQuantityValidForUnit, PRODUCTION_ORDER_BATCH_LIMIT, SALE_PRODUCTION_LINE_NAMES } from "@/lib/wms/constants";
+import {
+  ITEM_TYPE,
+  isQuantityValidForUnit,
+  PRODUCTION_ORDER_BATCH_LIMIT,
+  SALE_PRODUCTION_LINE_NAMES,
+} from "@/lib/wms/constants";
 import { createProductionOrdersAction } from "@/server/actions/production-orders";
 
 import { ItemPicker } from "../../_components/wms/item-picker";
@@ -65,9 +70,7 @@ export function CreateProductionOrdersDialog({
 }) {
   const t = useT();
   const queryClient = useQueryClient();
-  const [autoSelectLine, setAutoSelectLine] = useState(!initialLine);
-  const { items, loading } = useItems();
-  const products = items.filter((item) => item.isActive && item.type !== "MATERIAL");
+  const [productPickerOpen, setProductPickerOpen] = useState(false);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -78,6 +81,16 @@ export function CreateProductionOrdersDialog({
   });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "orders" });
   const orders = useWatch({ control: form.control, name: "orders" });
+  const productionLine = useWatch({ control: form.control, name: "productionLine" });
+  const {
+    items: products,
+    loading: productsLoading,
+    failed: productsFailed,
+  } = useItems({
+    types: [ITEM_TYPE.PRODUCT, ITEM_TYPE.SEMI],
+    productionLine,
+    enabled: productPickerOpen,
+  });
   const { errors, isSubmitting } = form.formState;
 
   async function submit(values: Values) {
@@ -129,7 +142,14 @@ export function CreateProductionOrdersDialog({
                     name={field.name}
                     value={field.value}
                     onValueChange={(value) => {
-                      setAutoSelectLine(false);
+                      if (value !== field.value) {
+                        fields.forEach((_, index) => {
+                          form.setValue(`orders.${index}.productId`, "", { shouldDirty: true });
+                          form.setValue(`orders.${index}.plannedQuantity`, "", { shouldDirty: true });
+                          form.clearErrors(`orders.${index}.productId`);
+                          form.clearErrors(`orders.${index}.plannedQuantity`);
+                        });
+                      }
                       field.onChange(value);
                     }}
                     disabled={isSubmitting}
@@ -167,19 +187,15 @@ export function CreateProductionOrdersDialog({
                         aria-describedby={rowErrors?.productId ? `batch-product-error-${row.id}` : undefined}
                         items={products}
                         value={orders[index]?.productId || null}
-                        disabled={loading || isSubmitting}
+                        disabled={isSubmitting}
+                        loading={productsLoading}
+                        loadError={productsFailed}
+                        onOpenChange={setProductPickerOpen}
                         onChange={(item) => {
                           form.setValue(`orders.${index}.productId`, item._id, {
                             shouldDirty: true,
                             shouldValidate: true,
                           });
-                          if (autoSelectLine && index === 0 && fields.length === 1) {
-                            const line = SALE_PRODUCTION_LINE_NAMES.find((name) => name === item.productionLine);
-                            form.setValue("productionLine", line ?? SALE_PRODUCTION_LINE_NAMES[0], {
-                              shouldDirty: true,
-                              shouldValidate: true,
-                            });
-                          }
                         }}
                       />
                       {rowErrors?.productId?.message ? (
@@ -248,7 +264,7 @@ export function CreateProductionOrdersDialog({
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
               {t("Cancel")}
             </Button>
-            <Button type="submit" disabled={isSubmitting || loading}>
+            <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
               {t("Create production order")}
             </Button>

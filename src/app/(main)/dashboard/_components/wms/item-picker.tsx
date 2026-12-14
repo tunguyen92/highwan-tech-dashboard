@@ -21,6 +21,9 @@ type ItemPickerProps = Pick<ComponentProps<"button">, "id" | "aria-invalid" | "a
   excludeIds?: string[];
   placeholder?: string;
   disabled?: boolean;
+  loading?: boolean;
+  loadError?: boolean;
+  onOpenChange?: (open: boolean) => void;
   className?: string;
 };
 
@@ -32,6 +35,9 @@ export function ItemPicker({
   excludeIds,
   placeholder,
   disabled,
+  loading,
+  loadError,
+  onOpenChange,
   className,
   id,
   "aria-invalid": ariaInvalid,
@@ -45,7 +51,13 @@ export function ItemPicker({
   const selected = items.find((item) => item._id === value);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+        onOpenChange?.(nextOpen);
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -76,7 +88,13 @@ export function ItemPicker({
         <Command>
           <CommandInput placeholder={t("Search by code, name, or specifications...")} />
           <CommandList>
-            <CommandEmpty>{t("No item found.")}</CommandEmpty>
+            <CommandEmpty>
+              {loading
+                ? t("Loading...")
+                : loadError
+                  ? t("Something went wrong, please try again.")
+                  : t("No item found.")}
+            </CommandEmpty>
             <CommandGroup>
               {options.map((item) => (
                 <CommandItem
