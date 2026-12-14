@@ -60,75 +60,91 @@ function hasWip(order: IProductionOrder) {
 }
 
 export async function createProductionOrder(input: CreateInput, userId: string) {
+  const [id] = await createProductionOrders([input], userId);
+  if (!id) throw new Error("PRODUCTION_ORDER_CREATE_FAILED");
+  return id;
+}
+
+export async function createProductionOrders(inputs: CreateInput[], userId: string) {
   const session = await mongoose.startSession();
   try {
-    let orderId = "";
+    let orderIds: string[] = [];
     await session.withTransaction(async () => {
-      const product = await Item.findById(input.productId).session(session);
-      if (!product || !product.isActive || product.type === ITEM_TYPE.MATERIAL) throw new Error("PRODUCT_NOT_FOUND");
-      const quantity = new Decimal(input.plannedQuantity);
-      if (!quantity.greaterThan(0)) throw new Error("QTY_MUST_BE_POSITIVE");
-      if (quantity.decimalPlaces() > maxQuantityDecimalPlacesForUnit(product.unit)) {
-        throw new Error(`QTY_TOO_MANY_DECIMALS:${product.code}`);
+      const createdIds: string[] = [];
+      for (const input of inputs) {
+        const product = await Item.findById(input.productId).session(session);
+        if (!product || !product.isActive || product.type === ITEM_TYPE.MATERIAL) throw new Error("PRODUCT_NOT_FOUND");
+        const quantity = new Decimal(input.plannedQuantity);
+        if (!quantity.greaterThan(0)) throw new Error("QTY_MUST_BE_POSITIVE");
+        if (quantity.decimalPlaces() > maxQuantityDecimalPlacesForUnit(product.unit)) {
+          throw new Error(`QTY_TOO_MANY_DECIMALS:${product.code}`);
+        }
+
+        const bom = await Bom.findOne({ outputItemId: product._id, status: BOM_STATUS.ACTIVE }).session(session).lean();
+        if (!bom) throw new Error(`BOM_NOT_FOUND:${product.code}`);
+        const needs = await explodeBom(product._id, input.plannedQuantity, {
+          directOnly: true,
+          includeIntermediate: true,
+          session,
+        });
+        const componentItems = await Item.find({ _id: { $in: [...needs.keys()] } })
+          .session(session)
+          .lean();
+        const componentById = new Map(componentItems.map((item) => [String(item._id), item]));
+        const materials = [...needs].map(([itemId, need]) => {
+          const item = componentById.get(itemId);
+          if (!item) throw new Error(`ITEM_NOT_FOUND:${itemId}`);
+          if (!item.isActive) throw new Error(`BOM_ITEM_INACTIVE:${item.code}`);
+          const rounded = need.norm.toDecimalPlaces(maxQuantityDecimalPlacesForUnit(item.unit), Decimal.ROUND_UP);
+          return {
+            itemId: item._id,
+            itemCode: item.code,
+            itemName: item.name,
+            unit: item.unit,
+            plannedQuantity: D(rounded.toString()),
+            issuedQuantity: D("0"),
+            returnedQuantity: D("0"),
+            consumedQuantity: D("0"),
+          };
+        });
+        materials.sort((a, b) => a.itemCode.localeCompare(b.itemCode));
+
+        const [order] = await ProductionOrder.create(
+          [
+            {
+              orderNo: await nextOrderNo(session, new Date()),
+              productId: product._id,
+              productCode: product.code,
+              productName: product.name,
+              productionLine: input.productionLine || product.productionLine,
+              unit: product.unit,
+              plannedQuantity: D(input.plannedQuantity),
+              completedQuantity: D("0"),
+              status: PRODUCTION_ORDER_STATUS.PLANNED,
+              bomId: bom._id,
+              bomVersion: bom.version,
+              materials,
+              note: input.note,
+              createdBy: new Types.ObjectId(userId),
+            },
+          ],
+          { session },
+        );
+        if (!order) throw new Error("PRODUCTION_ORDER_CREATE_FAILED");
+        createdIds.push(String(order._id));
       }
-
-      const bom = await Bom.findOne({ outputItemId: product._id, status: BOM_STATUS.ACTIVE }).session(session).lean();
-      if (!bom) throw new Error(`BOM_NOT_FOUND:${product.code}`);
-      const needs = await explodeBom(product._id, input.plannedQuantity, {
-        directOnly: true,
-        includeIntermediate: true,
-        session,
-      });
-      const componentItems = await Item.find({ _id: { $in: [...needs.keys()] } })
-        .session(session)
-        .lean();
-      const componentById = new Map(componentItems.map((item) => [String(item._id), item]));
-      const materials = [...needs].map(([itemId, need]) => {
-        const item = componentById.get(itemId);
-        if (!item) throw new Error(`ITEM_NOT_FOUND:${itemId}`);
-        if (!item.isActive) throw new Error(`BOM_ITEM_INACTIVE:${item.code}`);
-        const rounded = need.norm.toDecimalPlaces(maxQuantityDecimalPlacesForUnit(item.unit), Decimal.ROUND_UP);
-        return {
-          itemId: item._id,
-          itemCode: item.code,
-          itemName: item.name,
-          unit: item.unit,
-          plannedQuantity: D(rounded.toString()),
-          issuedQuantity: D("0"),
-          returnedQuantity: D("0"),
-          consumedQuantity: D("0"),
-        };
-      });
-      materials.sort((a, b) => a.itemCode.localeCompare(b.itemCode));
-
-      const [order] = await ProductionOrder.create(
-        [
-          {
-            orderNo: await nextOrderNo(session, new Date()),
-            productId: product._id,
-            productCode: product.code,
-            productName: product.name,
-            productionLine: input.productionLine || product.productionLine,
-            unit: product.unit,
-            plannedQuantity: D(input.plannedQuantity),
-            completedQuantity: D("0"),
-            status: PRODUCTION_ORDER_STATUS.PLANNED,
-            bomId: bom._id,
-            bomVersion: bom.version,
-            materials,
-            note: input.note,
-            createdBy: new Types.ObjectId(userId),
-          },
-        ],
-        { session },
-      );
-      if (!order) throw new Error("PRODUCTION_ORDER_CREATE_FAILED");
-      orderId = String(order._id);
+      orderIds = createdIds;
     });
-    return orderId;
+    return orderIds;
   } finally {
     await session.endSession();
   }
+}
+
+export async function updateProductionOrderNote(orderId: string, note: string) {
+  const update = note ? { $set: { note } } : { $unset: { note: 1 } };
+  const result = await ProductionOrder.updateOne({ _id: orderId }, update, { runValidators: true });
+  if (result.matchedCount === 0) throw new Error("PRODUCTION_ORDER_NOT_FOUND");
 }
 
 export async function changeProductionOrderStatus(
@@ -299,12 +315,14 @@ function serializeOrder(order: IProductionOrder) {
 
 export async function listProductionOrders(input: {
   status?: ProductionOrderStatus;
+  productionLine?: string;
   q?: string;
   page: number;
   pageSize: number;
 }) {
   const match: Record<string, unknown> = {};
   if (input.status) match.status = input.status;
+  if (input.productionLine) match.productionLine = input.productionLine;
   if (input.q) {
     const search = { $regex: input.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
     match.$or = [{ orderNo: search }, { productCode: search }, { productName: search }];

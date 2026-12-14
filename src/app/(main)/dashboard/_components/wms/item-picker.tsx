@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 
 import { Check, ChevronsUpDown } from "lucide-react";
 
@@ -11,7 +11,7 @@ import { useT } from "@/lib/i18n/provider";
 import { ITEM_TYPE_LABEL, type ItemType } from "@/lib/wms/constants";
 import type { ItemDTO } from "@/lib/wms/types";
 
-type ItemPickerProps = {
+type ItemPickerProps = Pick<ComponentProps<"button">, "id" | "aria-invalid" | "aria-describedby"> & {
   items: ItemDTO[];
   value: string | null;
   onChange: (item: ItemDTO) => void;
@@ -33,6 +33,9 @@ export function ItemPicker({
   placeholder,
   disabled,
   className,
+  id,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
 }: ItemPickerProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -46,8 +49,11 @@ export function ItemPicker({
       <PopoverTrigger asChild>
         <Button
           type="button"
+          id={id}
           variant="outline"
           role="combobox"
+          aria-invalid={ariaInvalid}
+          aria-describedby={ariaDescribedBy}
           aria-expanded={open}
           disabled={disabled}
           className={`w-full justify-between font-normal ${className ?? ""}`}

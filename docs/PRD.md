@@ -140,6 +140,9 @@ Phiếu nhập/xuất tạo và sửa trong _ngăn kéo rộng_ (không sang tra
 5. Vật tư chưa dùng của LSX tạm dừng có thể hoàn về kho bằng phiếu “Hoàn từ sản xuất”.
 6. LSX chỉ hoàn thành khi sản lượng đạt kế hoạch và WIP bằng 0.
 
+Có thể tạo tối đa 50 LSX cùng chuyền trong một lần: mỗi dòng mã hàng và số lượng tạo một LSX độc lập. Nếu một dòng không hợp lệ hoặc không tạo được, toàn bộ lần tạo bị hủy. Danh sách hỗ trợ lọc theo chuyền.
+Ghi chú của từng LSX được hiển thị trong trang chi tiết và người có quyền sản xuất có thể sửa hoặc xóa, kể cả sau khi lệnh hoàn thành hoặc hủy.
+
 ### 6.3 Xuất giao đối tác
 
 Chọn “Xuất bán hàng”, nhập thành phẩm cần giao. Hệ thống chỉ trừ thành phẩm ghi trên phiếu, không khai triển hoặc trừ BOM lần nữa.

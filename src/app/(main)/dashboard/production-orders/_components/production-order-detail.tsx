@@ -3,19 +3,9 @@
 import { useState } from "react";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowDownToLine,
-  ArrowLeft,
-  ArrowUpFromLine,
-  CheckCircle2,
-  Pause,
-  Play,
-  RefreshCw,
-  XCircle,
-} from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, CheckCircle2, Pause, Play, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -36,19 +26,17 @@ import { ConfirmDialog, ReasonDialog } from "../../_components/wms/confirm-dialo
 import { PageCard } from "../../_components/wms/page-card";
 import { ProductionOrderStatusBadge, VoucherStatusBadge } from "../../_components/wms/status-badges";
 import { useCan } from "../../_components/wms/user-context";
-import { CreateProductionOrderDialog } from "./create-production-order-dialog";
 import { ProductionOperationDialog } from "./production-operation-dialog";
+import { ProductionOrderNote } from "./production-order-note";
 
 type Operation = "ISSUE" | "RETURN" | "RECEIPT";
 
 export function ProductionOrderDetail({ orderId }: { orderId: string }) {
   const t = useT();
-  const router = useRouter();
   const queryClient = useQueryClient();
   const canWrite = useCan("production:write");
   const canConfirm = useCan("voucher:confirm");
   const [operation, setOperation] = useState<Operation | null>(null);
-  const [urgentCreating, setUrgentCreating] = useState(false);
   const [reasonStatus, setReasonStatus] = useState<"PAUSED" | "CANCELLED" | null>(null);
   const [completing, setCompleting] = useState(false);
   const {
@@ -116,7 +104,7 @@ export function ProductionOrderDetail({ orderId }: { orderId: string }) {
           }
         >
           <div className="flex flex-col gap-5 px-4">
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <Card>
                 <CardHeader>
                   <CardTitle className="text-sm">{t("Status")}</CardTitle>
@@ -144,6 +132,7 @@ export function ProductionOrderDetail({ orderId }: { orderId: string }) {
                   {order.productCode} v{order.bomVersion}
                 </CardContent>
               </Card>
+              <ProductionOrderNote orderId={orderId} note={order.note} canWrite={canWrite} onUpdated={reload} />
             </div>
 
             {order.pauseReason ? (
@@ -178,12 +167,6 @@ export function ProductionOrderDetail({ orderId }: { orderId: string }) {
                 <Button size="sm" variant="outline" onClick={() => setReasonStatus("PAUSED")}>
                   <Pause data-icon="inline-start" />
                   {t("Pause")}
-                </Button>
-              ) : null}
-              {canWrite && isRunning && order.productionLine ? (
-                <Button size="sm" variant="outline" onClick={() => setUrgentCreating(true)}>
-                  <RefreshCw data-icon="inline-start" />
-                  {t("Change item urgently")}
                 </Button>
               ) : null}
               {canConfirm && isRunning ? (
@@ -305,18 +288,6 @@ export function ProductionOrderDetail({ orderId }: { orderId: string }) {
           open
           onOpenChange={(open) => !open && setOperation(null)}
           onCompleted={completedOperation}
-        />
-      ) : null}
-      {urgentCreating && order?.productionLine ? (
-        <CreateProductionOrderDialog
-          open
-          mode="urgent"
-          productionLine={order.productionLine}
-          onOpenChange={(open) => !open && setUrgentCreating(false)}
-          onCreated={(id) => {
-            setUrgentCreating(false);
-            router.push(`/dashboard/production-orders/${id}`);
-          }}
         />
       ) : null}
       {reasonStatus ? (

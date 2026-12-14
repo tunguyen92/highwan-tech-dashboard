@@ -12,7 +12,11 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n/provider";
 import { unwrapAs } from "@/lib/wms/action-client";
-import { PRODUCTION_ORDER_STATUS_LABEL, type ProductionOrderStatus } from "@/lib/wms/constants";
+import {
+  PRODUCTION_ORDER_STATUS_LABEL,
+  type ProductionOrderStatus,
+  SALE_PRODUCTION_LINE_NAMES,
+} from "@/lib/wms/constants";
 import { formatDate, formatQty } from "@/lib/wms/format";
 import type { ProductionOrderListRow } from "@/lib/wms/types";
 import { listProductionOrdersAction } from "@/server/actions/production-orders";
@@ -24,7 +28,7 @@ import { ProductionOrderStatusBadge } from "../../_components/wms/status-badges"
 import { EmptyRow, LoadingRows } from "../../_components/wms/table-states";
 import { useCachedLoad } from "../../_components/wms/use-cached-load";
 import { useCan } from "../../_components/wms/user-context";
-import { CreateProductionOrderDialog } from "./create-production-order-dialog";
+import { CreateProductionOrdersDialog } from "./create-production-orders-dialog";
 
 type ListResult = {
   rows: ProductionOrderListRow[];
@@ -39,23 +43,25 @@ export function ProductionOrdersScreen() {
   const router = useRouter();
   const canWrite = useCan("production:write");
   const [status, setStatus] = useState<"ALL" | ProductionOrderStatus>("ALL");
+  const [productionLine, setProductionLine] = useState("ALL");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
 
-  const { data, loading, failed } = useCachedLoad(
+  const { data, loading, failed, reload } = useCachedLoad(
     "production-orders",
     "warehouse",
     () =>
       unwrapAs<ListResult>(
         listProductionOrdersAction({
           status: status === "ALL" ? undefined : status,
+          productionLine: productionLine === "ALL" ? undefined : productionLine,
           q: search || undefined,
           page,
           pageSize: PAGE_SIZE,
         }),
       ),
-    [status, search, page],
+    [status, productionLine, search, page],
   );
   const rows = data?.rows ?? [];
   const pageCount = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
@@ -84,14 +90,14 @@ export function ProductionOrdersScreen() {
             />
             {canWrite ? (
               <Button size="sm" onClick={() => setCreating(true)}>
-                <Plus />
+                <Plus data-icon="inline-start" />
                 {t("Create production order")}
               </Button>
             ) : null}
           </>
         }
       >
-        <div className="px-4">
+        <div className="flex flex-wrap gap-2 px-4">
           <Select
             value={status}
             onValueChange={(value) => {
@@ -109,6 +115,28 @@ export function ProductionOrdersScreen() {
                 {(Object.keys(PRODUCTION_ORDER_STATUS_LABEL) as ProductionOrderStatus[]).map((value) => (
                   <SelectItem key={value} value={value}>
                     {t(PRODUCTION_ORDER_STATUS_LABEL[value])}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Select
+            value={productionLine}
+            onValueChange={(value) => {
+              setProductionLine(value);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger size="sm" aria-label={t("Production line")}>
+              <span className="text-muted-foreground">{t("Production line")}:</span>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper" align="start">
+              <SelectGroup>
+                <SelectItem value="ALL">{t("All")}</SelectItem>
+                {SALE_PRODUCTION_LINE_NAMES.map((line) => (
+                  <SelectItem key={line} value={line}>
+                    {line}
                   </SelectItem>
                 ))}
               </SelectGroup>
@@ -163,11 +191,20 @@ export function ProductionOrdersScreen() {
         <PaginationBar page={page} pageSize={PAGE_SIZE} total={data?.total ?? 0} onPageChange={setPage} />
       </PageCard>
       {creating ? (
-        <CreateProductionOrderDialog
-          open
-          onOpenChange={setCreating}
-          onCreated={(id) => {
-            router.push(`/dashboard/production-orders/${id}`);
+        <CreateProductionOrdersDialog
+          initialLine={productionLine === "ALL" ? undefined : productionLine}
+          onClose={() => setCreating(false)}
+          onCreated={(line, ids) => {
+            setCreating(false);
+            if (ids.length === 1) {
+              router.push(`/dashboard/production-orders/${ids[0]}`);
+              return;
+            }
+            setStatus("ALL");
+            setSearch("");
+            setPage(1);
+            setProductionLine(line);
+            reload();
           }}
         />
       ) : null}

@@ -1,4 +1,16 @@
 export const ko: Record<string, string> = {
+  "No notes.": "메모가 없습니다.",
+  "Edit notes": "메모 수정",
+  "Leave blank to remove the notes.": "메모를 삭제하려면 비워 두세요.",
+  "Each row creates a separate order on the selected line. If any row fails, no orders are created.":
+    "각 행은 선택한 라인에 별도의 생산 지시를 생성합니다. 한 행이라도 실패하면 모두 생성되지 않습니다.",
+  "Add product": "품목 추가",
+  "Remove product": "품목 제거",
+  "Common notes": "공통 메모",
+  "Applied to every order.": "각 생산 지시에 적용됩니다.",
+  "Up to 50 orders at a time.": "한 번에 최대 50건의 생산 지시를 생성할 수 있습니다.",
+  "Production orders created.": "생산 지시가 생성되었습니다.",
+  "Enter a positive quantity valid for the unit.": "단위에 맞는 0보다 큰 수량을 입력하세요.",
   "Sale Amount": "출고 금액",
   "Pick a date": "날짜 선택",
   "Confirmed sale vouchers grouped by production line and delivery date.":
@@ -603,11 +615,6 @@ export const ko: Record<string, string> = {
   "Order cancelled": "생산 지시 취소됨",
   "Start production": "생산 시작",
   "Resume production": "생산 재개",
-  "Change item urgently": "긴급 품목 변경",
-  "Create a new production order for a replacement item on the current line.":
-    "현재 생산 라인에서 대체 품목의 새 생산 지시를 생성합니다.",
-  "The replacement item will stay on the current production line.": "대체 품목은 현재 생산 라인에서 계속 생산됩니다.",
-  "The current production line is invalid.": "현재 생산 라인이 올바르지 않습니다.",
   "Issue materials": "자재 출고",
   "Return materials": "자재 반납",
   "Receive output": "완제품 입고",

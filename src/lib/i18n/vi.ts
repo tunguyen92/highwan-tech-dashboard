@@ -1,4 +1,16 @@
 export const vi: Record<string, string> = {
+  "No notes.": "Chưa có ghi chú.",
+  "Edit notes": "Sửa ghi chú",
+  "Leave blank to remove the notes.": "Để trống để xóa ghi chú.",
+  "Each row creates a separate order on the selected line. If any row fails, no orders are created.":
+    "Mỗi dòng tạo một lệnh riêng trên chuyền đã chọn. Nếu một dòng lỗi, không lệnh nào được tạo.",
+  "Add product": "Thêm mã hàng",
+  "Remove product": "Xóa mã hàng",
+  "Common notes": "Ghi chú chung",
+  "Applied to every order.": "Áp dụng cho từng lệnh.",
+  "Up to 50 orders at a time.": "Tối đa 50 lệnh mỗi lần.",
+  "Production orders created.": "Đã tạo các lệnh sản xuất.",
+  "Enter a positive quantity valid for the unit.": "Nhập số lượng lớn hơn 0 và hợp lệ theo đơn vị.",
   "Sale Amount": "Doanh số xuất hàng",
   "Pick a date": "Chọn ngày",
   "Confirmed sale vouchers grouped by production line and delivery date.":
@@ -605,12 +617,6 @@ export const vi: Record<string, string> = {
   "Order cancelled": "Lệnh đã hủy",
   "Start production": "Bắt đầu sản xuất",
   "Resume production": "Tiếp tục sản xuất",
-  "Change item urgently": "Đổi mã hàng gấp",
-  "Create a new production order for a replacement item on the current line.":
-    "Tạo lệnh sản xuất mới cho mã hàng thay thế trên chuyền hiện tại.",
-  "The replacement item will stay on the current production line.":
-    "Mã hàng thay thế sẽ tiếp tục chạy trên chuyền hiện tại.",
-  "The current production line is invalid.": "Chuyền sản xuất hiện tại không hợp lệ.",
   "Issue materials": "Xuất vật tư",
   "Return materials": "Hoàn kho vật tư",
   "Receive output": "Nhập thành phẩm",

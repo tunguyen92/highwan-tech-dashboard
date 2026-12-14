@@ -155,6 +155,9 @@ _Bảng 3.5.1: loại phiếu và loại mã hàng được phép_
 | FR-PRD-06 | Chỉ hoàn thành LSX khi `completed = planned` và mọi dòng WIP bằng 0; chỉ hủy khi WIP bằng 0                                                  | production:write  |
 | FR-PRD-07 | Hủy phiếu sản xuất đảo cả stock transaction và số liệu LSX. Không cho đảo phiếu xuất nếu vật tư đã bị hoàn/tiêu hao bởi phiếu khác            | voucher:cancel    |
 | FR-PRD-08 | Khi LSX A tạm dừng, WIP của A vẫn thuộc A. LSX B được tạo/chạy độc lập và chỉ nhận vật tư qua phiếu xuất riêng                               |                   |
+| FR-PRD-09 | Tạo cùng lúc tối đa 50 LSX độc lập trên cùng chuyền; nếu một lệnh thất bại, không tạo lệnh nào trong lần đó | production:write |
+| FR-PRD-10 | Lọc danh sách LSX theo chuyền trước khi phân trang | production:read |
+| FR-PRD-11 | Hiển thị và sửa hoặc xóa ghi chú riêng của LSX ở mọi trạng thái, không thay đổi số liệu sản xuất | production:write |
 
 Công thức mỗi dòng vật tư: `WIP = issued − returned − consumed`.
 

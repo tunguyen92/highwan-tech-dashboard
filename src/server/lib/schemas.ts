@@ -5,6 +5,7 @@ import {
   DEFAULT_RECONCILIATION_TOLERANCE_PERCENT,
   ITEM_TYPE,
   isQuantityValidForUnit,
+  PRODUCTION_ORDER_BATCH_LIMIT,
   PRODUCTION_ORDER_STATUS,
   QTY_MAX_DECIMAL_PLACES,
   ROLE,
@@ -151,8 +152,20 @@ export const productionOrderCreateSchema = z.object({
   productionLine: z.enum(SALE_PRODUCTION_LINE_NAMES).optional(),
   note: z.string().trim().max(1000).optional(),
 });
+export const productionOrderNoteSchema = z.object({
+  note: productionOrderCreateSchema.shape.note.unwrap(),
+});
+export const productionOrderBatchCreateSchema = z.object({
+  productionLine: z.enum(SALE_PRODUCTION_LINE_NAMES),
+  note: z.string().trim().max(1000).optional(),
+  orders: z
+    .array(productionOrderCreateSchema.pick({ productId: true, plannedQuantity: true }))
+    .min(1)
+    .max(PRODUCTION_ORDER_BATCH_LIMIT),
+});
 export const productionOrderFilterSchema = z.object({
   status: enumOf(PRODUCTION_ORDER_STATUS).optional(),
+  productionLine: z.enum(SALE_PRODUCTION_LINE_NAMES).optional(),
   q: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),

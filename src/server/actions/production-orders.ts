@@ -4,17 +4,21 @@ import { run } from "@/server/lib/action";
 import {
   changeProductionOrderStatus,
   createProductionOrder,
+  createProductionOrders,
   getProductionOrder,
   issueProductionMaterials,
   listProductionOrders,
   receiveProductionOutput,
   returnProductionMaterials,
+  updateProductionOrderNote,
 } from "@/server/lib/production-order-service";
 import {
   objectId,
   productionIssueSchema,
+  productionOrderBatchCreateSchema,
   productionOrderCreateSchema,
   productionOrderFilterSchema,
+  productionOrderNoteSchema,
   productionOrderStatusSchema,
   productionReceiptSchema,
   productionReturnSchema,
@@ -35,10 +39,29 @@ export async function createProductionOrderAction(input: unknown) {
   });
 }
 
+export async function createProductionOrdersAction(input: unknown) {
+  return run("production:write", async (user) => {
+    const { productionLine, note, orders } = productionOrderBatchCreateSchema.parse(input);
+    const ids = await createProductionOrders(
+      orders.map((order) => ({ ...order, productionLine, note })),
+      user.id,
+    );
+    return { ids };
+  });
+}
+
 export async function changeProductionOrderStatusAction(orderId: unknown, input: unknown) {
   return run("production:write", async () => {
     const parsed = productionOrderStatusSchema.parse(input);
     await changeProductionOrderStatus(objectId.parse(orderId), parsed.status, parsed.reason);
+    return true;
+  });
+}
+
+export async function updateProductionOrderNoteAction(orderId: unknown, input: unknown) {
+  return run("production:write", async () => {
+    const { note } = productionOrderNoteSchema.parse(input);
+    await updateProductionOrderNote(objectId.parse(orderId), note);
     return true;
   });
 }
