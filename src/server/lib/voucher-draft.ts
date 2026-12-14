@@ -42,9 +42,9 @@ async function build(input: DraftInput, session?: ClientSession) {
   }
   if (
     input.productionOrderId &&
-    ![VOUCHER_TYPE.EXPORT_PROCESSING, VOUCHER_TYPE.PRODUCTION_RETURN, VOUCHER_TYPE.PRODUCTION_RECEIPT].includes(
-      input.type,
-    )
+    input.type !== VOUCHER_TYPE.EXPORT_PROCESSING &&
+    input.type !== VOUCHER_TYPE.PRODUCTION_RETURN &&
+    input.type !== VOUCHER_TYPE.PRODUCTION_RECEIPT
   ) {
     throw new Error("PRODUCTION_VOUCHER_TYPE_INVALID");
   }
