@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n/provider";
 import { unwrapAs } from "@/lib/wms/action-client";
-import { downloadCsv } from "@/lib/wms/csv";
+import { downloadExcel } from "@/lib/wms/excel";
 import { formatQty } from "@/lib/wms/format";
 import type { SummaryRow } from "@/lib/wms/types";
 import { stockSummaryAction } from "@/server/actions/reports";
@@ -44,11 +44,11 @@ export function MovementReport({
   );
   const rows = data ?? [];
 
-  async function exportCsv() {
+  async function exportExcel() {
     const freshRows = await fetchFresh();
     if (!freshRows) return;
-    downloadCsv(
-      `nhap-xuat-ton_${from}_${to}.csv`,
+    await downloadExcel(
+      `nhap-xuat-ton_${from}_${to}.xlsx`,
       [
         t("Code"),
         t("Name"),
@@ -101,9 +101,9 @@ export function MovementReport({
             variant="outline"
             size="sm"
             disabled={rows.length === 0 || refreshing}
-            onClick={() => void exportCsv()}
+            onClick={() => void exportExcel()}
           >
-            <Download /> {t("Export CSV")}
+            <Download /> {t("Export Excel")}
           </Button>
         </>
       }

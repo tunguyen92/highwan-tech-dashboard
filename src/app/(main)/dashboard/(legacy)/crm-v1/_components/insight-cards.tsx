@@ -92,7 +92,7 @@ export function InsightCards() {
             View Full Report
           </Button>
           <Button size="sm" variant="outline" className="basis-1/2">
-            Download CSV
+            Download Excel
           </Button>
         </CardFooter>
       </Card>

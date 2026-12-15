@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useT } from "@/lib/i18n/provider";
 import { unwrapAs } from "@/lib/wms/action-client";
 import { isQuantityValidForUnit } from "@/lib/wms/constants";
-import { downloadCsv } from "@/lib/wms/csv";
+import { downloadExcel } from "@/lib/wms/excel";
 import { formatQty } from "@/lib/wms/format";
 import type { BomRequirementsDTO } from "@/lib/wms/types";
 import { explodePreviewAction } from "@/server/actions/boms";
@@ -60,8 +60,8 @@ export function BomExplodePanel({
           <Button
             variant="outline"
             onClick={() =>
-              downloadCsv(
-                `nhu-cau-${outputItemCode}.csv`,
+              void downloadExcel(
+                `nhu-cau-${outputItemCode}.xlsx`,
                 [t("Code"), t("Name"), t("Spec"), t("UoM"), t("Requirement per BOM"), t("Rounded up")],
                 result.components.map((l) => [
                   l.itemCode,
@@ -74,7 +74,7 @@ export function BomExplodePanel({
               )
             }
           >
-            <Download /> {t("Export CSV")}
+            <Download /> {t("Export Excel")}
           </Button>
         ) : null}
       </div>
@@ -101,7 +101,7 @@ export function BomExplodePanel({
               <TableRow key={line.itemId}>
                 <TableCell className="font-medium">{line.itemCode}</TableCell>
                 <TableCell>{line.itemName}</TableCell>
-                <TableCell>{line.itemSpec || "-"}</TableCell>
+                <TableCell>{line.itemSpec ?? "-"}</TableCell>
                 <TableCell>{line.unit}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatQty(line.normQuantity)}</TableCell>
                 <TableCell className="text-right font-medium tabular-nums">{formatQty(line.quantity)}</TableCell>

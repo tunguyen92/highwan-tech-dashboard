@@ -145,7 +145,7 @@ export const ko: Record<string, string> = {
   Name: "이름",
   "Requirement per BOM": "BOM별 소요량",
   "Rounded up": "올림",
-  "Export CSV": "CSV 내보내기",
+  "Export Excel": "Excel 내보내기",
   "Uses the active BOM, expands every level down to raw materials and merges codes that repeat across branches.":
     "활성 BOM을 사용해 원자재까지 모든 단계를 확장하고 여러 경로에 중복된 코드를 합산합니다.",
   "Per BOM": "BOM 기준",

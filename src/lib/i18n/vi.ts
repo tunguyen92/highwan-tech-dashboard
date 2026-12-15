@@ -147,7 +147,7 @@ export const vi: Record<string, string> = {
   Name: "Tên",
   "Requirement per BOM": "Nhu cầu theo định mức",
   "Rounded up": "Làm tròn lên",
-  "Export CSV": "Xuất CSV",
+  "Export Excel": "Xuất Excel",
   "Uses the active BOM, expands every level down to raw materials and merges codes that repeat across branches.":
     "Dùng định mức đang áp dụng, khai triển mọi cấp xuống nguyên liệu và gộp các mã trùng giữa các nhánh.",
   "Per BOM": "Theo định mức",

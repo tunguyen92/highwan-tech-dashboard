@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useT } from "@/lib/i18n/provider";
 import { unwrapAs } from "@/lib/wms/action-client";
 import { VOUCHER_TYPE_LABEL } from "@/lib/wms/constants";
-import { downloadCsv } from "@/lib/wms/csv";
+import { downloadExcel } from "@/lib/wms/excel";
 import { firstDayOfMonthYmd, formatDate, formatQty, todayYmd } from "@/lib/wms/format";
 import type { StockCardDTO, StockRow } from "@/lib/wms/types";
 import { useLoad } from "@/lib/wms/use-load";
@@ -33,10 +33,10 @@ export function StockCardSheet({ item, onClose }: { item: StockRow | null; onClo
     [item?.itemId, from, to],
   );
 
-  function exportCsv() {
+  async function exportExcel() {
     if (!data || !item) return;
-    downloadCsv(
-      `the-kho-${item.code}.csv`,
+    await downloadExcel(
+      `the-kho-${item.code}.xlsx`,
       [t("Date"), t("Voucher no."), t("Type"), t("In"), t("Out"), t("Balance")],
       [
         ["", t("Opening balance"), "", "", "", data.opening],
@@ -74,8 +74,8 @@ export function StockCardSheet({ item, onClose }: { item: StockRow | null; onClo
             <FieldLabel htmlFor="card-to">{t("To")}</FieldLabel>
             <CalendarDatePicker id="card-to" value={to} min={from} onChange={setTo} />
           </Field>
-          <Button variant="outline" size="sm" className="ml-auto" onClick={exportCsv} disabled={!data}>
-            <Download /> {t("Export CSV")}
+          <Button variant="outline" size="sm" className="ml-auto" onClick={() => void exportExcel()} disabled={!data}>
+            <Download /> {t("Export Excel")}
           </Button>
         </div>
 

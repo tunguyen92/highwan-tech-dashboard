@@ -13,8 +13,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n/provider";
 import { unwrapAs } from "@/lib/wms/action-client";
-import { downloadCsv } from "@/lib/wms/csv";
-import { formatQty } from "@/lib/wms/format";
+import { downloadExcel } from "@/lib/wms/excel";
+import { formatDateForFilename, formatQty } from "@/lib/wms/format";
 import type { StockRow } from "@/lib/wms/types";
 import { currentStockAction, currentStockPageAction } from "@/server/actions/reports";
 
@@ -72,13 +72,13 @@ export function StockScreen() {
     if (data && page > pageCount) setPage(pageCount);
   }, [data, page, pageCount]);
 
-  async function exportCsv() {
+  async function exportExcel() {
     const allRows = await unwrapAs<StockRow[]>(
       currentStockAction({ type: type === "ALL" ? undefined : type, lowOnly, q: q || undefined }),
     );
     if (allRows === null) return;
-    downloadCsv(
-      "ton-kho.csv",
+    await downloadExcel(
+      `ton-kho_${formatDateForFilename(new Date())}.xlsx`,
       [
         t("Code"),
         t("Name"),
@@ -122,8 +122,8 @@ export function StockScreen() {
                 setPage(1);
               }}
             />
-            <Button variant="outline" size="sm" onClick={() => void exportCsv()} disabled={rows.length === 0}>
-              <Download /> {t("Export CSV")}
+            <Button variant="outline" size="sm" onClick={() => void exportExcel()} disabled={rows.length === 0}>
+              <Download /> {t("Export Excel")}
             </Button>
           </>
         }

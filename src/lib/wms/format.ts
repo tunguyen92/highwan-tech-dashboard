@@ -10,7 +10,7 @@ export function setFormatLocale(locale: Locale) {
 }
 export const getFormatLocale = () => currentLocale;
 
-const DATE_LOCALE: Record<Locale, string> = { vi: "vi-VN", en: "en-GB", ko: "ko-KR" };
+const DATE_LOCALE = "en-GB";
 const SEPARATORS: Record<Locale, { group: string; decimal: string }> = {
   vi: { group: ".", decimal: "," },
   en: { group: ",", decimal: "." },
@@ -59,17 +59,21 @@ export function parsePriceInput(value: string): string {
 
 export function formatDate(value: string | Date | null | undefined): string {
   if (!value) return "";
-  return new Date(value).toLocaleDateString(DATE_LOCALE[currentLocale], { timeZone: TZ });
+  return new Date(value).toLocaleDateString(DATE_LOCALE, { timeZone: TZ });
 }
 
 export function formatDateTime(value: string | Date | null | undefined): string {
   if (!value) return "";
-  return new Date(value).toLocaleString(DATE_LOCALE[currentLocale], { timeZone: TZ });
+  return new Date(value).toLocaleString(DATE_LOCALE, { timeZone: TZ });
 }
 
 /** "YYYY-MM-DD" in Vietnam time, as used by <input type="date"> */
 export function toYmd(value: string | Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(value));
+}
+
+export function formatDateForFilename(value: string | Date): string {
+  return toYmd(value).split("-").reverse().join("-");
 }
 
 export const todayYmd = () => toYmd(new Date());

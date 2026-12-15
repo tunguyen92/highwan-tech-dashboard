@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useT } from "@/lib/i18n/provider";
 import { unwrapAs } from "@/lib/wms/action-client";
 import { DEFAULT_RECONCILIATION_TOLERANCE_PERCENT } from "@/lib/wms/constants";
-import { downloadCsv } from "@/lib/wms/csv";
+import { downloadExcel } from "@/lib/wms/excel";
 import { currentPeriod, formatQty } from "@/lib/wms/format";
 import type { ReconResult } from "@/lib/wms/types";
 import { reconciliationAction } from "@/server/actions/reports";
@@ -54,11 +54,11 @@ export function ReconciliationReport() {
   const skipped = data?.skipped ?? [];
   const over = rows.filter((r) => r.status === "OVER" || r.status === "NO_NORM").length;
 
-  async function exportCsv() {
+  async function exportExcel() {
     const fresh = await fetchFresh();
     if (!fresh) return;
-    downloadCsv(
-      `doi-chieu-dinh-muc_${period}.csv`,
+    await downloadExcel(
+      `doi-chieu-dinh-muc_${period}.xlsx`,
       [
         t("Code"),
         t("Name"),
@@ -99,9 +99,9 @@ export function ReconciliationReport() {
             variant="outline"
             size="sm"
             disabled={rows.length === 0 || refreshing}
-            onClick={() => void exportCsv()}
+            onClick={() => void exportExcel()}
           >
-            <Download /> {t("Export CSV")}
+            <Download /> {t("Export Excel")}
           </Button>
         </>
       }
