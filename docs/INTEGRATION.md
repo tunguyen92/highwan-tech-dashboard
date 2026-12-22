@@ -103,16 +103,16 @@ Mở http://localhost:3000, đăng nhập bằng ADMIN*USERNAME / ADMIN_PASSWORD
 
 ## 8. Nội dung gói
 
-_File mới_ (không ghi đè gì): src/server/** (mô hình, dịch vụ nghiệp vụ, Server Actions), src/lib/wms/**, src/lib/i18n/**, src/components/language-switcher.tsx, src/proxy.ts, các màn hình trong src/app/(main)/dashboard/{stock,items,boms,vouchers,reports,admin,account}, src/app/(main)/dashboard/\_components/wms/**, src/app/(auth)/login/\*_, scripts/_, docs/\*, .env.example.
+_File mới_ (không ghi đè gì): src/server/** (mô hình, dịch vụ nghiệp vụ, Server Actions), src/lib/wms/**, src/lib/i18n/**, src/components/language-switcher.tsx, src/proxy.ts, các màn hình trong src/app/(main)/dashboard/warehouse/**, src/app/(main)/dashboard/\_components/wms/**, src/app/(auth)/login/\*_, scripts/_, docs/\*, .env.example.
 
 _12 file của template bị ghi đè_ (đã chỉnh cho hệ thống kho):
 
 | File                                                                 | Thay đổi                                                                                           |
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| next.config.mjs                                                      | Chuyển hướng /dashboard → /dashboard/stock; serverExternalPackages; giữ console.error ở production |
+| next.config.mjs                                                      | Redirect tương thích các URL WMS cũ; serverExternalPackages; giữ console.error ở production                |
 | src/app/layout.tsx                                                   | Ngôn ngữ, nhà cung cấp i18n, bỏ script Google Analytics của tác giả template                       |
 | src/app/(main)/dashboard/layout.tsx                                  | Bắt buộc đăng nhập, cấp người dùng cho giao diện, nút ngôn ngữ; bỏ menu demo                       |
-| src/app/(main)/dashboard/page.tsx                                    | Chuyển về Tồn kho                                                                                  |
+| src/app/(main)/dashboard/page.tsx                                    | Chuyển về Tổng quan kho hoặc Tồn kho theo quyền                                                    |
 | .../\_components/sidebar/app-sidebar.tsx, nav-main.tsx, nav-user.tsx | Menu theo vai trò, bỏ nút “Quick Create” demo, đăng xuất thật                                      |
 | .../\_components/header/search-dialog.tsx, layout-controls.tsx       | Dịch chữ giao diện                                                                                 |
 | src/app/(main)/unauthorized/page.tsx                                 | Dịch chữ                                                                                           |

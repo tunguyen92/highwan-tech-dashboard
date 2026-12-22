@@ -600,6 +600,7 @@ export const vi: Record<string, string> = {
   "Could not load the overview.": "Không tải được trang tổng quan.",
   "Items below minimum": "Mã hàng dưới mức tối thiểu",
   "Out of stock": "Hết hàng",
+  "items out of stock": "mã hết hàng",
   "stocked items": "mã hàng có tồn kho",
   "Drafts awaiting confirmation": "Phiếu nháp chờ xác nhận",
   receipts: "phiếu nhập",

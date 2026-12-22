@@ -7,5 +7,5 @@ export default async function Page() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  redirect(can(user.role, "overview:read") ? "/dashboard/overview" : "/dashboard/stock");
+  redirect(can(user.role, "overview:read") ? "/dashboard/warehouse" : "/dashboard/warehouse/stock");
 }

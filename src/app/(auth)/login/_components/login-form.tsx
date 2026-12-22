@@ -33,8 +33,8 @@ export function LoginForm() {
       toast.success(t("Signed in."));
       router.replace(
         result.role === ROLE.ADMIN || result.role === ROLE.MANAGER
-          ? "/dashboard/overview"
-          : "/dashboard/vouchers/export",
+          ? "/dashboard/warehouse"
+          : "/dashboard/warehouse/vouchers/export",
       );
       router.refresh();
       return;

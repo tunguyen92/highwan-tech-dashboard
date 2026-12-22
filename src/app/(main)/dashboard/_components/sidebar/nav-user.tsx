@@ -72,7 +72,7 @@ export function NavUser() {
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem asChild>
-                <Link href="/dashboard/account">
+                <Link href="/dashboard/warehouse/account">
                   <CircleUser />
                   {t("Account and Password")}
                 </Link>

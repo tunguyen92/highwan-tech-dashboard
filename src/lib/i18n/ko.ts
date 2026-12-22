@@ -597,6 +597,7 @@ export const ko: Record<string, string> = {
   "Could not load the overview.": "개요를 불러올 수 없습니다.",
   "Items below minimum": "최소 재고 미만 품목",
   "Out of stock": "재고 없음",
+  "items out of stock": "재고 없음 품목",
   "stocked items": "재고 관리 품목",
   "Drafts awaiting confirmation": "확정을 기다리는 초안",
   receipts: "입고",

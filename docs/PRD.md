@@ -106,18 +106,18 @@ Ma trận quyền đầy đủ: SRS.md, mục 7.
 | #   | Màn hình                            | Đường dẫn                                | Quyền xem     | Hành động chính                                                       |
 | --- | ----------------------------------- | ---------------------------------------- | ------------- | --------------------------------------------------------------------- |
 | 1   | Đăng nhập                           | /login                                   | Công khai     | Đăng nhập                                                             |
-| 2   | Tồn kho                             | /dashboard/stock                         | Mọi vai trò   | Lọc, tìm, cảnh báo, mở thẻ kho, xuất CSV                              |
+| 2   | Tồn kho                             | /dashboard/warehouse/stock                         | Mọi vai trò   | Lọc, tìm, cảnh báo, mở thẻ kho, xuất CSV                              |
 | 3   | Thẻ kho (ngăn kéo trên màn Tồn kho) |                                          | Mọi vai trò   | Chọn khoảng ngày, xuất CSV                                            |
-| 4   | Phiếu nhập                          | /dashboard/vouchers/import               | Mọi vai trò   | Lọc, tạo, mở ngăn kéo phiếu                                           |
-| 5   | Phiếu xuất                          | /dashboard/vouchers/export               | Mọi vai trò   | Như trên, kèm “Điền theo định mức”                                    |
-| 6   | Lệnh sản xuất                       | /dashboard/production-orders             | Mọi vai trò   | Tạo, bắt đầu, tạm dừng, xuất/hoàn vật tư, nhập thành phẩm, xem WIP    |
-| 7   | Mã hàng                             | /dashboard/items                         | Mọi vai trò   | Thêm, sửa, ngừng/dùng lại, xem “dùng ở định mức nào”                  |
-| 8   | Danh sách định mức                  | /dashboard/boms                          | Mọi vai trò   | Lọc theo trạng thái, tạo định mức                                     |
-| 9   | Chi tiết định mức                   | /dashboard/boms/[id]                     | Mọi vai trò   | Sửa dòng (nháp), lưu, kích hoạt, tạo phiên bản mới, cây, tổng nhu cầu |
-| 10  | Báo cáo Nhập - Xuất - Tồn           | /dashboard/reports/movement              | Mọi vai trò   | Chọn khoảng ngày, xuất CSV                                            |
-| 11  | Đối chiếu định mức                  | /dashboard/reports/reconciliation        | Mọi vai trò   | Chọn tháng, dung sai, xuất CSV                                        |
-| 12  | Người dùng                          | /dashboard/admin/users                   | Quản trị viên | Thêm, đổi vai trò/khóa, đặt lại mật khẩu                              |
-| 13  | Tài khoản                           | /dashboard/account                       | Mọi vai trò   | Đổi mật khẩu                                                          |
+| 4   | Phiếu nhập                          | /dashboard/warehouse/vouchers/import               | Mọi vai trò   | Lọc, tạo, mở ngăn kéo phiếu                                           |
+| 5   | Phiếu xuất                          | /dashboard/warehouse/vouchers/export               | Mọi vai trò   | Như trên, kèm “Điền theo định mức”                                    |
+| 6   | Lệnh sản xuất                       | /dashboard/warehouse/production-orders             | Mọi vai trò   | Tạo, bắt đầu, tạm dừng, xuất/hoàn vật tư, nhập thành phẩm, xem WIP    |
+| 7   | Mã hàng                             | /dashboard/warehouse/items                         | Mọi vai trò   | Thêm, sửa, ngừng/dùng lại, xem “dùng ở định mức nào”                  |
+| 8   | Danh sách định mức                  | /dashboard/warehouse/boms                          | Mọi vai trò   | Lọc theo trạng thái, tạo định mức                                     |
+| 9   | Chi tiết định mức                   | /dashboard/warehouse/boms/[id]                     | Mọi vai trò   | Sửa dòng (nháp), lưu, kích hoạt, tạo phiên bản mới, cây, tổng nhu cầu |
+| 10  | Báo cáo Nhập - Xuất - Tồn           | /dashboard/warehouse/reports/movement              | Mọi vai trò   | Chọn khoảng ngày, xuất CSV                                            |
+| 11  | Đối chiếu định mức                  | /dashboard/warehouse/reports/reconciliation        | Mọi vai trò   | Chọn tháng, dung sai, xuất CSV                                        |
+| 12  | Người dùng                          | /dashboard/warehouse/admin/users                   | Quản trị viên | Thêm, đổi vai trò/khóa, đặt lại mật khẩu                              |
+| 13  | Tài khoản                           | /dashboard/warehouse/account                       | Mọi vai trò   | Đổi mật khẩu                                                          |
 | 14  | Nút chọn ngôn ngữ                   | Thanh trên mọi trang, và trang đăng nhập | Mọi người     | Chuyển Tiếng Việt / English                                           |
 
 Phiếu nhập/xuất tạo và sửa trong _ngăn kéo rộng_ (không sang trang khác) vì phiếu có nhiều dòng; thao tác bảng không bị chật.
