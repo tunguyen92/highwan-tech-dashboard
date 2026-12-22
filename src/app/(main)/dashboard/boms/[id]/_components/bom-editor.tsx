@@ -248,7 +248,7 @@ export function BomEditor({ bomId }: { bomId: string }) {
             </Button>
             {bom.status === "DRAFT" && canWrite ? (
               <>
-                <Button variant="outline" size="sm" onClick={() => setConfirm("delete")} disabled={busy}>
+                <Button variant="destructive" size="sm" onClick={() => setConfirm("delete")} disabled={busy}>
                   <Trash2 /> {t("Delete draft")}
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => void save()} disabled={busy || !dirty}>

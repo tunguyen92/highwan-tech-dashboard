@@ -15,6 +15,7 @@ import { Voucher } from "@/server/models/voucher";
 
 import { explodeBom } from "./bom-explode";
 import { D, vnYear } from "./decimal";
+import { getStockShortages } from "./stock-availability";
 import { createDraftVoucher } from "./voucher-draft";
 import { confirmVoucherInTransaction } from "./voucher-service";
 
@@ -80,14 +81,21 @@ export async function createProductionOrders(inputs: CreateInput[], userId: stri
           throw new Error(`QTY_TOO_MANY_DECIMALS:${product.code}`);
         }
 
-        const bom = await Bom.findOne({ outputItemId: product._id, status: BOM_STATUS.ACTIVE }).session(session).lean();
+        const bom = await Bom.findOne({
+          outputItemId: product._id,
+          status: BOM_STATUS.ACTIVE,
+        })
+          .session(session)
+          .lean();
         if (!bom) throw new Error(`BOM_NOT_FOUND:${product.code}`);
         const needs = await explodeBom(product._id, input.plannedQuantity, {
           directOnly: true,
           includeIntermediate: true,
           session,
         });
-        const componentItems = await Item.find({ _id: { $in: [...needs.keys()] } })
+        const componentItems = await Item.find({
+          _id: { $in: [...needs.keys()] },
+        })
           .session(session)
           .lean();
         const componentById = new Map(componentItems.map((item) => [String(item._id), item]));
@@ -116,7 +124,7 @@ export async function createProductionOrders(inputs: CreateInput[], userId: stri
               productId: product._id,
               productCode: product.code,
               productName: product.name,
-              productionLine: input.productionLine || product.productionLine,
+              productionLine: input.productionLine ?? product.productionLine,
               unit: product.unit,
               plannedQuantity: D(input.plannedQuantity),
               completedQuantity: D("0"),
@@ -141,9 +149,37 @@ export async function createProductionOrders(inputs: CreateInput[], userId: stri
   }
 }
 
+export async function checkProductionOrderStock(inputs: CreateInput[]) {
+  const requirements = new Map<string, Decimal>();
+  for (const input of inputs) {
+    const needs = await explodeBom(input.productId, input.plannedQuantity, {
+      directOnly: true,
+      includeIntermediate: true,
+    });
+    const componentItems = await Item.find({
+      _id: { $in: [...needs.keys()] },
+    }).lean();
+    const componentById = new Map(componentItems.map((item) => [String(item._id), item]));
+    for (const [itemId, need] of needs) {
+      const item = componentById.get(itemId);
+      if (!item) throw new Error(`ITEM_NOT_FOUND:${itemId}`);
+      const quantity = need.norm.toDecimalPlaces(maxQuantityDecimalPlacesForUnit(item.unit), Decimal.ROUND_UP);
+      requirements.set(itemId, (requirements.get(itemId) ?? new Decimal(0)).plus(quantity));
+    }
+  }
+  return getStockShortages(
+    [...requirements].map(([itemId, quantity]) => ({
+      itemId,
+      quantity,
+    })),
+  );
+}
+
 export async function updateProductionOrderNote(orderId: string, note: string) {
   const update = note ? { $set: { note } } : { $unset: { note: 1 } };
-  const result = await ProductionOrder.updateOne({ _id: orderId }, update, { runValidators: true });
+  const result = await ProductionOrder.updateOne({ _id: orderId }, update, {
+    runValidators: true,
+  });
   if (result.matchedCount === 0) throw new Error("PRODUCTION_ORDER_NOT_FOUND");
 }
 
@@ -249,7 +285,12 @@ async function postProductionVoucher(
                 {
                   ...common,
                   type: VOUCHER_TYPE.PRODUCTION_RECEIPT,
-                  lines: [{ itemId: String(order.productId), quantity: (input as ReceiptInput).quantity }],
+                  lines: [
+                    {
+                      itemId: String(order.productId),
+                      quantity: (input as ReceiptInput).quantity,
+                    },
+                  ],
                   productionConsumptions: (input as ReceiptInput).consumptions,
                 },
                 userId,
@@ -324,7 +365,10 @@ export async function listProductionOrders(input: {
   if (input.status) match.status = input.status;
   if (input.productionLine) match.productionLine = input.productionLine;
   if (input.q) {
-    const search = { $regex: input.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+    const search = {
+      $regex: input.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      $options: "i",
+    };
     match.$or = [{ orderNo: search }, { productCode: search }, { productName: search }];
   }
   const [orders, total] = await Promise.all([

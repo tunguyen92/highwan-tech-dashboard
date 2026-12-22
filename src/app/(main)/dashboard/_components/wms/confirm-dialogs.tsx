@@ -30,7 +30,9 @@ type BaseProps = {
   destructive?: boolean;
 };
 
-const reasonSchema = z.object({ reason: z.string().trim().min(1, "Enter a reason (required)").max(500) });
+const reasonSchema = z.object({
+  reason: z.string().trim().min(1, "Enter a reason (required)").max(500),
+});
 type ReasonFormValues = z.infer<typeof reasonSchema>;
 
 /** Confirmation that stays open while the (async) action runs */
@@ -41,8 +43,9 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   destructive,
+  contentClassName,
   onConfirm,
-}: BaseProps & { onConfirm: () => Promise<void> }) {
+}: BaseProps & { contentClassName?: string; onConfirm: () => Promise<void> }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
 
@@ -57,10 +60,12 @@ export function ConfirmDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent className={contentClassName}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          {description ? <AlertDialogDescription>{description}</AlertDialogDescription> : null}
+          {description ? (
+            <AlertDialogDescription className="whitespace-pre-line">{description}</AlertDialogDescription>
+          ) : null}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>{t("Cancel")}</AlertDialogCancel>

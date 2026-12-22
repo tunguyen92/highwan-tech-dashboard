@@ -510,6 +510,13 @@ export const ko: Record<string, string> = {
   "Invalid data.": "잘못된 데이터입니다.",
   "Duplicate data.": "중복 데이터입니다.",
   "Not enough stock": "재고가 부족합니다",
+  "Some production materials are not in stock": "일부 생산 자재의 재고가 부족합니다",
+  "The production orders can be created, but there is not enough stock to issue all planned materials.":
+    "생산 오더는 생성할 수 있지만 계획된 자재 전체를 출고할 재고가 부족합니다.",
+  required: "필요",
+  available: "가용",
+  missing: "부족",
+  "Create anyway": "그래도 생성",
   "Cannot cancel because there is not enough stock now (the goods were already issued). Cancel the related issue voucher first":
     "현재 재고가 부족하여 취소할 수 없습니다(상품이 이미 출고됨). 관련 출고 전표를 먼저 취소하세요.",
   "The voucher is no longer a draft.": "전표가 더 이상 초안 상태가 아닙니다.",

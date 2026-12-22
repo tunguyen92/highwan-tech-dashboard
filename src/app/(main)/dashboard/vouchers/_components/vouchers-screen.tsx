@@ -194,7 +194,7 @@ export function VouchersScreen({ direction }: { direction: "IN" | "OUT" }) {
                   <TableCell>
                     <Button
                       variant="link"
-                      className="h-auto p-0 font-medium underline underline-offset-4"
+                      className="h-auto cursor-pointer p-0 font-medium underline underline-offset-4"
                       onClick={() =>
                         isImport
                           ? router.push(`/dashboard/vouchers/import/new?id=${encodeURIComponent(row._id)}`)

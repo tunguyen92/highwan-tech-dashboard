@@ -3,6 +3,7 @@
 import { run } from "@/server/lib/action";
 import {
   changeProductionOrderStatus,
+  checkProductionOrderStock,
   createProductionOrder,
   createProductionOrders,
   getProductionOrder,
@@ -47,6 +48,13 @@ export async function createProductionOrdersAction(input: unknown) {
       user.id,
     );
     return { ids };
+  });
+}
+
+export async function checkProductionOrderStockAction(input: unknown) {
+  return run("production:write", async () => {
+    const { productionLine, orders } = productionOrderBatchCreateSchema.parse(input);
+    return checkProductionOrderStock(orders.map((order) => ({ ...order, productionLine })));
   });
 }
 

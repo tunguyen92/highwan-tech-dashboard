@@ -60,6 +60,16 @@ export type StockCardDTO = {
   rows: StockCardRow[];
 };
 
+export type StockShortage = {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  unit: string;
+  required: string;
+  available: string;
+  missing: string;
+};
+
 export type BomComponentDTO = {
   itemId: string;
   itemCode: string;

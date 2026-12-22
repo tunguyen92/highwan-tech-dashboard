@@ -391,7 +391,7 @@ export function VoucherSheet({
           <SheetFooter className="flex-row flex-wrap justify-between gap-2 border-t">
             <div className="flex gap-2">
               {editable && currentId ? (
-                <Button variant="outline" disabled={busy} onClick={() => setDialog("delete")}>
+                <Button variant="destructive" disabled={busy} onClick={() => setDialog("delete")}>
                   <Trash2 /> {t("Delete draft")}
                 </Button>
               ) : null}

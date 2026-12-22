@@ -512,6 +512,13 @@ export const vi: Record<string, string> = {
   "Invalid data.": "Dữ liệu không hợp lệ.",
   "Duplicate data.": "Dữ liệu bị trùng.",
   "Not enough stock": "Không đủ tồn kho",
+  "Some production materials are not in stock": "Một số nguyên liệu sản xuất không đủ tồn kho",
+  "The production orders can be created, but there is not enough stock to issue all planned materials.":
+    "Vẫn có thể tạo lệnh sản xuất, nhưng không đủ tồn kho để cấp toàn bộ nguyên liệu theo kế hoạch.",
+  required: "cần",
+  available: "tồn",
+  missing: "thiếu",
+  "Create anyway": "Vẫn tạo",
   "Cannot cancel because there is not enough stock now (the goods were already issued). Cancel the related issue voucher first":
     "Không thể hủy vì tồn kho hiện không đủ (hàng đã được xuất). Hãy hủy phiếu xuất liên quan trước",
   "The voucher is no longer a draft.": "Phiếu không còn ở trạng thái nháp.",

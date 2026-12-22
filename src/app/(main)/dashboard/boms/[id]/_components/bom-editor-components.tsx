@@ -167,7 +167,7 @@ export function BomEditorComponents({
                 {editable ? (
                   <TableCell>
                     <Button
-                      variant="ghost"
+                      variant="destructive"
                       size="icon-sm"
                       aria-label={t("Delete component")}
                       onClick={() => onRemoveLine(index)}

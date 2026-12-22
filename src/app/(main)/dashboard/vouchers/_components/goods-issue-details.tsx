@@ -214,7 +214,7 @@ export function GoodsIssueDetails({
                       <TableCell>
                         <Button
                           type="button"
-                          variant="ghost"
+                          variant="destructive"
                           size="icon-sm"
                           aria-label={t("Delete line")}
                           onClick={() => onRemoveLine(index)}

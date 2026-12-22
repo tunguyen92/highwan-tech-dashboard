@@ -292,7 +292,7 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {editable && currentId ? (
-              <Button type="button" variant="outline" disabled={busy} onClick={() => setDialog("delete")}>
+              <Button type="button" variant="destructive" disabled={busy} onClick={() => setDialog("delete")}>
                 <Trash2 data-icon="inline-start" />
                 {t("Delete draft")}
               </Button>
@@ -467,7 +467,7 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
                           <TableCell>
                             <Button
                               type="button"
-                              variant="ghost"
+                              variant="destructive"
                               size="icon-sm"
                               aria-label={t("Delete line")}
                               onClick={() => remove(index)}

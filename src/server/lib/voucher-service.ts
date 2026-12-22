@@ -12,6 +12,7 @@ import { type IVoucher, VOUCHER_RULES, VOUCHER_STATUS, Voucher } from "@/server/
 import { explodeBom } from "./bom-explode";
 import { D, decimalsOf, isPositive, negate, vnPeriod, vnYear } from "./decimal";
 import { applyProductionVoucherChange } from "./production-order-voucher";
+import { getStockShortages } from "./stock-availability";
 
 type VoucherMovement = {
   lineNo: number;
@@ -24,13 +25,15 @@ type VoucherMovement = {
 /**
  * Updates stock and returns the balance after the movement.
  * - IN: adds (upserts the inventory row if missing)
- * - OUT: subtracts even when stock is insufficient, allowing negative balances
+ * - OUT: optionally requires enough stock and updates atomically
  */
 async function applyMovement(
   session: ClientSession,
   itemId: Types.ObjectId,
+  itemCode: string,
   direction: "IN" | "OUT",
   qty: Types.Decimal128,
+  requireAvailableStock: boolean,
 ): Promise<Types.Decimal128> {
   if (direction === "IN") {
     const inv = await Inventory.findOneAndUpdate(
@@ -41,10 +44,11 @@ async function applyMovement(
     return inv?.onHand ?? D("0");
   }
   const inv = await Inventory.findOneAndUpdate(
-    { itemId },
+    requireAvailableStock ? { itemId, onHand: { $gte: qty } } : { itemId },
     { $inc: { onHand: negate(qty) } },
-    { upsert: true, returnDocument: "after", session },
+    { upsert: !requireAvailableStock, returnDocument: "after", session },
   );
+  if (!inv && requireAvailableStock) throw new Error(`INSUFFICIENT_STOCK:${itemCode}`);
   return inv?.onHand ?? negate(qty);
 }
 
@@ -195,10 +199,24 @@ export async function confirmVoucherInTransaction(
       (a.direction === "OUT" ? 0 : 1) - (b.direction === "OUT" ? 0 : 1) ||
       a.lineNo - b.lineNo,
   );
+  const shortages = await getStockShortages(
+    movements
+      .filter((movement) => movement.direction === "OUT")
+      .map((movement) => ({ itemId: String(movement.itemId), quantity: new Decimal(movement.quantity.toString()) })),
+    session,
+  );
+  if (shortages.length > 0) {
+    const shortage = shortages[0];
+    if (shortage) {
+      throw new Error(
+        `INSUFFICIENT_STOCK:${shortage.itemCode} (${shortage.required} ${shortage.unit} / ${shortage.available} ${shortage.unit})`,
+      );
+    }
+  }
 
   const txs: Partial<IStockTransaction>[] = [];
   for (const l of movements) {
-    const balance = await applyMovement(session, l.itemId, l.direction, l.quantity);
+    const balance = await applyMovement(session, l.itemId, l.itemCode, l.direction, l.quantity, true);
     txs.push({
       kind: "POST",
       voucherId: v._id,
@@ -269,7 +287,7 @@ export async function cancelVoucher(voucherId: string, userId: string, reason: s
       const txs: Partial<IStockTransaction>[] = [];
       for (const o of originals) {
         const dir = o.direction === "IN" ? "OUT" : "IN";
-        const balance = await applyMovement(session, o.itemId, dir, o.quantity);
+        const balance = await applyMovement(session, o.itemId, o.itemCode, dir, o.quantity, false);
         txs.push({
           kind: "REVERSAL",
           voucherId: v._id,

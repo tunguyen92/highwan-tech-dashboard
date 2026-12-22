@@ -31,15 +31,18 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n/provider";
-import { invalidateWmsAfter, unwrap } from "@/lib/wms/action-client";
+import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
 import {
   ITEM_TYPE,
   isQuantityValidForUnit,
   PRODUCTION_ORDER_BATCH_LIMIT,
   SALE_PRODUCTION_LINE_NAMES,
 } from "@/lib/wms/constants";
-import { createProductionOrdersAction } from "@/server/actions/production-orders";
+import { formatQty } from "@/lib/wms/format";
+import type { StockShortage } from "@/lib/wms/types";
+import { checkProductionOrderStockAction, createProductionOrdersAction } from "@/server/actions/production-orders";
 
+import { ConfirmDialog } from "../../_components/wms/confirm-dialogs";
 import { ItemPicker } from "../../_components/wms/item-picker";
 import { QtyInput } from "../../_components/wms/qty-input";
 import { useItems } from "../../_components/wms/use-items";
@@ -71,6 +74,10 @@ export function CreateProductionOrdersDialog({
   const t = useT();
   const queryClient = useQueryClient();
   const [productPickerOpen, setProductPickerOpen] = useState(false);
+  const [stockWarning, setStockWarning] = useState<{
+    values: Values;
+    shortages: StockShortage[];
+  } | null>(null);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -79,9 +86,15 @@ export function CreateProductionOrdersDialog({
       orders: [{ productId: "", plannedQuantity: "" }],
     },
   });
-  const { fields, append, remove } = useFieldArray({ control: form.control, name: "orders" });
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "orders",
+  });
   const orders = useWatch({ control: form.control, name: "orders" });
-  const productionLine = useWatch({ control: form.control, name: "productionLine" });
+  const productionLine = useWatch({
+    control: form.control,
+    name: "productionLine",
+  });
   const {
     items: products,
     loading: productsLoading,
@@ -93,26 +106,43 @@ export function CreateProductionOrdersDialog({
   });
   const { errors, isSubmitting } = form.formState;
 
-  async function submit(values: Values) {
+  function validate(values: Values) {
     let invalid = false;
     values.orders.forEach((order, index) => {
       const product = products.find((item) => item._id === order.productId);
       if (!product) {
-        form.setError(`orders.${index}.productId`, { message: "Select a finished or semi-finished item." });
+        form.setError(`orders.${index}.productId`, {
+          message: "Select a finished or semi-finished item.",
+        });
         invalid = true;
         return;
       }
       if (!isQuantityValidForUnit(order.plannedQuantity, product.unit) || !/[1-9]/.test(order.plannedQuantity)) {
-        form.setError(`orders.${index}.plannedQuantity`, { message: "Enter a positive quantity valid for the unit." });
+        form.setError(`orders.${index}.plannedQuantity`, {
+          message: "Enter a positive quantity valid for the unit.",
+        });
         invalid = true;
       }
     });
-    if (invalid) return;
+    return !invalid;
+  }
 
+  async function createOrders(values: Values) {
     const result = await unwrap(invalidateWmsAfter(createProductionOrdersAction(values), queryClient));
     if (!result) return;
     toast.success(t(values.orders.length === 1 ? "Production order created." : "Production orders created."));
     onCreated(values.productionLine, result.ids);
+  }
+
+  async function submit(values: Values) {
+    if (!validate(values)) return;
+    const shortages = await unwrapAs<StockShortage[]>(checkProductionOrderStockAction(values));
+    if (!shortages) return;
+    if (shortages.length > 0) {
+      setStockWarning({ values, shortages });
+      return;
+    }
+    await createOrders(values);
   }
 
   return (
@@ -144,8 +174,12 @@ export function CreateProductionOrdersDialog({
                     onValueChange={(value) => {
                       if (value !== field.value) {
                         fields.forEach((_, index) => {
-                          form.setValue(`orders.${index}.productId`, "", { shouldDirty: true });
-                          form.setValue(`orders.${index}.plannedQuantity`, "", { shouldDirty: true });
+                          form.setValue(`orders.${index}.productId`, "", {
+                            shouldDirty: true,
+                          });
+                          form.setValue(`orders.${index}.plannedQuantity`, "", {
+                            shouldDirty: true,
+                          });
                           form.clearErrors(`orders.${index}.productId`);
                           form.clearErrors(`orders.${index}.plannedQuantity`);
                         });
@@ -221,7 +255,7 @@ export function CreateProductionOrdersDialog({
                         <span className="text-muted-foreground min-w-10 text-sm">{product?.unit}</span>
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="destructive"
                           size="icon-sm"
                           aria-label={`${t("Remove product")} ${index + 1}`}
                           disabled={fields.length === 1 || isSubmitting}
@@ -271,6 +305,33 @@ export function CreateProductionOrdersDialog({
           </DialogFooter>
         </form>
       </DialogContent>
+      <ConfirmDialog
+        open={stockWarning !== null}
+        onOpenChange={(open) => !open && setStockWarning(null)}
+        contentClassName="max-h-[90dvh] overflow-y-auto data-[size=default]:max-w-[calc(100%-2rem)] data-[size=default]:sm:max-w-2xl"
+        title={t("Some production materials are not in stock")}
+        description={
+          stockWarning
+            ? [
+                t(
+                  "The production orders can be created, but there is not enough stock to issue all planned materials.",
+                ),
+                ...stockWarning.shortages.map(
+                  (shortage) =>
+                    `• ${shortage.itemCode}: ${t("required")} ${formatQty(shortage.required)} ${shortage.unit}, ` +
+                    `${t("available")} ${formatQty(shortage.available)} ${shortage.unit}, ` +
+                    `${t("missing")} ${formatQty(shortage.missing)} ${shortage.unit}`,
+                ),
+              ].join("\n")
+            : undefined
+        }
+        confirmLabel={t("Create anyway")}
+        onConfirm={async () => {
+          const pending = stockWarning;
+          setStockWarning(null);
+          if (pending) await createOrders(pending.values);
+        }}
+      />
     </Dialog>
   );
 }

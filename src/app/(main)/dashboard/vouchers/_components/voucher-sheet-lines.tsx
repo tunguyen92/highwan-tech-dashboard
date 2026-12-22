@@ -140,7 +140,7 @@ export function VoucherSheetLines({
                   {editable ? (
                     <TableCell>
                       <Button
-                        variant="ghost"
+                        variant="destructive"
                         size="icon-sm"
                         aria-label={t("Delete line")}
                         onClick={() => onRemoveLine(index)}
