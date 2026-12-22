@@ -18,7 +18,14 @@ export async function listBomsPage(f: BomPageFilter) {
   const match: Record<string, unknown> = {};
   if (f.outputItemId) match.outputItemId = new Types.ObjectId(f.outputItemId);
   if (f.status) match.status = f.status;
-  if (f.q) match.outputItemCode = { $regex: escapeRegex(f.q), $options: "i" };
+  if (f.q) {
+    const search = new RegExp(escapeRegex(f.q), "i");
+    const outputItemIds = await Item.find(
+      { $or: [{ code: search }, { name: search }, { spec: search }] },
+      { _id: 1 },
+    ).lean();
+    match.$or = [{ outputItemCode: search }, { outputItemId: { $in: outputItemIds.map((item) => item._id) } }];
+  }
 
   const [rows, total] = await Promise.all([
     Bom.aggregate([

@@ -100,6 +100,7 @@ export function ItemPicker({
                 <CommandItem
                   key={item._id}
                   value={`${item.code} ${item.name} ${item.spec ?? ""}`}
+                  keywords={[item.code, item.name, item.spec ?? ""]}
                   onSelect={() => {
                     onChange(item);
                     setOpen(false);

@@ -48,6 +48,9 @@ export const maxQuantityDecimalPlacesForUnit = (unit: string) =>
   unit.trim().toUpperCase() === "M" || unit.trim().toUpperCase() === "KG" ? QTY_MAX_DECIMAL_PLACES : 0;
 
 const quantityPattern = new RegExp(`^\\d+(?:\\.(\\d{1,${QTY_MAX_DECIMAL_PLACES}}))?$`);
+const exactDecimalPattern = /^\d+(?:\.\d+)?$/;
+
+export const isQuantityValid = (quantity: string) => exactDecimalPattern.test(quantity);
 
 export const isQuantityValidForUnit = (quantity: string, unit: string) => {
   const match = quantityPattern.exec(quantity);

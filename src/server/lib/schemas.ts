@@ -31,6 +31,10 @@ const quantitySchema = (maxDecimalPlaces: number) =>
 export const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid id");
 /** Quantities travel as strings to avoid float errors. Up to 10 decimals. */
 export const qty = quantitySchema(QTY_MAX_DECIMAL_PLACES);
+const bomQty = z
+  .union([z.string(), z.number()])
+  .transform(String)
+  .pipe(z.string().regex(/^\d+(\.\d+)?$/, "Invalid quantity"));
 export const password = z.string().min(8, "At least 8 characters").max(72); // 72 = bcrypt input limit
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 export const periodStr = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM");
@@ -96,7 +100,7 @@ export const bomComponentsSchema = z
   .array(
     z.object({
       itemId: objectId,
-      quantity: qty,
+      quantity: bomQty,
       scrapPercent: z.number().min(0).max(100).default(0),
       note: z.string().trim().max(300).optional(),
     }),

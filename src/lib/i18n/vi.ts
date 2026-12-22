@@ -169,8 +169,16 @@ export const vi: Record<string, string> = {
   'Choose the finished or semi-finished item that needs a BOM. If the code already has an active BOM, open it and choose "Create new version".':
     'Chọn thành phẩm hoặc bán thành phẩm cần lập định mức. Nếu mã đã có định mức đang áp dụng, hãy mở định mức đó và chọn "Tạo phiên bản mới".',
   "Finished / semi-finished item": "Thành phẩm / bán thành phẩm",
+  "Item {code} was added without a BOM.": "Đã thêm mã {code} nhưng chưa có định mức BOM.",
+  "Create a BOM before using this product in production.": "Hãy tạo BOM trước khi dùng thành phẩm này trong sản xuất.",
+  "Ask a manager to create a BOM before using this product in production.":
+    "Hãy nhờ quản lý tạo BOM trước khi dùng thành phẩm này trong sản xuất.",
   "Item saved.": "Đã lưu mã hàng.",
   "Item added.": "Đã thêm mã hàng.",
+  "Delete item {code}?": "Xóa mã hàng {code}?",
+  "This item will be permanently deleted. If it is used by a BOM, the BOM must be deleted first.":
+    "Mã hàng sẽ bị xóa vĩnh viễn. Nếu mã hàng thuộc định mức BOM, bạn phải xóa định mức liên quan trước.",
+  "Item deleted.": "Đã xóa mã hàng.",
   "Edit item {code}": "Sửa mã hàng {code}",
   "Add item": "Thêm mã hàng",
   "Code, type and unit are locked once the item has vouchers, stock transactions or a BOM.":
@@ -535,10 +543,14 @@ export const vi: Record<string, string> = {
   "Item type does not fit the voucher type": "Loại mã hàng không phù hợp với loại phiếu",
   "Quantity must be greater than 0": "Số lượng phải lớn hơn 0",
   "Quantity has more decimal places than allowed": "Số lượng vượt quá số chữ số thập phân cho phép",
-  "Every component needs a valid quantity for its unit.": "Mỗi thành phần cần có số lượng hợp lệ theo đơn vị tính.",
+  "Every component needs a valid decimal quantity greater than 0.":
+    "Mỗi thành phần cần số lượng thập phân hợp lệ lớn hơn 0.",
   "This item already has data, so its code, type and unit cannot be changed.":
     "Mã hàng đã phát sinh dữ liệu, không được đổi mã, loại hoặc đơn vị.",
   "The item still has stock and cannot be deactivated.": "Mã hàng còn tồn kho, không thể ngừng sử dụng.",
+  "This item is used by a BOM and cannot be deleted. Delete the related BOMs first.":
+    "Mã hàng đang được sử dụng trong BOM và không thể xóa. Hãy xóa các BOM liên quan trước.",
+  "This item has existing data and cannot be deleted.": "Mã hàng đã phát sinh dữ liệu và không thể xóa.",
   "No active BOM for": "Chưa có định mức đang áp dụng cho",
   "The BOM contains a circular reference.": "Định mức bị tham chiếu vòng.",
   "The BOM has too many levels.": "Định mức có quá nhiều cấp.",
@@ -599,7 +611,7 @@ export const vi: Record<string, string> = {
   Production: "Sản xuất",
   "Production orders": "Lệnh sản xuất",
   "Production order": "Lệnh sản xuất",
-  "Search by order or product...": "Tìm theo lệnh hoặc sản phẩm...",
+  "Search by order, code, name, or specifications...": "Tìm theo lệnh, mã, tên hoặc thông số...",
   "Create production order": "Tạo lệnh sản xuất",
   "No production orders yet.": "Chưa có lệnh sản xuất.",
   "Order no.": "Số lệnh",

@@ -18,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n/provider";
 import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
-import { isQuantityValidForUnit } from "@/lib/wms/constants";
+import { isQuantityValid } from "@/lib/wms/constants";
 import { formatDate } from "@/lib/wms/format";
 import type { BomDTO } from "@/lib/wms/types";
 import { useLoad } from "@/lib/wms/use-load";
@@ -164,8 +164,8 @@ export function BomEditor({ bomId }: { bomId: string }) {
       const filled = values.filter((component): component is BomEditorComponent & { itemId: string } =>
         Boolean(component.itemId),
       );
-      if (filled.some((line) => !(Number(line.quantity) > 0) || !isQuantityValidForUnit(line.quantity, line.unit))) {
-        toast.error(t("Every component needs a valid quantity for its unit."));
+      if (filled.some((line) => !isQuantityValid(line.quantity) || !/[1-9]/.test(line.quantity))) {
+        toast.error(t("Every component needs a valid decimal quantity greater than 0."));
         return;
       }
 

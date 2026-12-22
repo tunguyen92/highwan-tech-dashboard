@@ -81,7 +81,7 @@ export function ProductionOrdersScreen() {
           <>
             <SearchBox
               className="md:w-72"
-              placeholder={t("Search by order or product...")}
+              placeholder={t("Search by order, code, name, or specifications...")}
               value={search}
               onSearch={(value) => {
                 setSearch(value);

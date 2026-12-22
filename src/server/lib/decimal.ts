@@ -6,7 +6,8 @@ export const D = (v: string | number | Types.Decimal128) =>
 
 export const isPositive = (d: Types.Decimal128) => {
   const s = d.toString();
-  return !s.startsWith("-") && parseFloat(s) > 0;
+  const coefficient = s.split(/[Ee]/, 1)[0];
+  return !s.startsWith("-") && /[1-9]/.test(coefficient);
 };
 
 export const negate = (d: Types.Decimal128) => {

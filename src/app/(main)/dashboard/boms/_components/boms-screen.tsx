@@ -73,7 +73,7 @@ export function BomsScreen() {
           <>
             <SearchBox
               className="md:w-72"
-              placeholder={t("Search by code...")}
+              placeholder={t("Search by code, name, or specifications...")}
               value={q}
               onSearch={(value) => {
                 setQ(value);

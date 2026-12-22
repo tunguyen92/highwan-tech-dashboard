@@ -42,6 +42,8 @@ const MESSAGES: Record<string, string> = {
   REMARK_UNIT_REQUIRED: "Select BOX or BAG for the remark quantity",
   ITEM_FIELD_LOCKED: "This item already has data, so its code, type and unit cannot be changed.",
   ITEM_HAS_STOCK: "The item still has stock and cannot be deactivated.",
+  ITEM_HAS_BOM: "This item is used by a BOM and cannot be deleted. Delete the related BOMs first.",
+  ITEM_IN_USE: "This item has existing data and cannot be deleted.",
   BOM_NOT_FOUND: "No active BOM for",
   BOM_CIRCULAR_REFERENCE: "The BOM contains a circular reference.",
   BOM_TOO_DEEP: "The BOM has too many levels.",

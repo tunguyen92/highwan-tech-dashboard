@@ -4,6 +4,7 @@ import { type ItemType, maxQuantityDecimalPlacesForUnit, productionLineValues } 
 import { Bom } from "@/server/models/bom";
 import { Inventory } from "@/server/models/inventory";
 import { Item } from "@/server/models/item";
+import { ProductionOrder } from "@/server/models/production-order";
 import { StockTransaction } from "@/server/models/stock-transaction";
 import { Voucher } from "@/server/models/voucher";
 
@@ -13,16 +14,30 @@ import { D, decimalsOf } from "./decimal";
 const LOCKED_WHEN_REFERENCED = ["code", "type", "unit"] as const;
 
 const escapeRegex = (s: string) => s.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
-const asStocked = <T extends { isStocked: boolean }>(item: T) => ({ ...item, isStocked: true });
+const asStocked = <T extends { isStocked: boolean }>(item: T) => ({
+  ...item,
+  isStocked: true,
+});
 
 /** True when the item appears in any voucher, ledger entry or BOM */
 export async function isItemReferenced(itemId: string | Types.ObjectId) {
-  const [tx, voucher, bom] = await Promise.all([
+  const [tx, voucher, bom, productionOrder] = await Promise.all([
     StockTransaction.exists({ itemId }),
-    Voucher.exists({ "lines.itemId": itemId }),
-    Bom.exists({ $or: [{ outputItemId: itemId }, { "lines.itemId": itemId }] }),
+    Voucher.exists({
+      $or: [
+        { "lines.itemId": itemId },
+        { "productionConsumptions.itemId": itemId },
+        { "productionRef.productId": itemId },
+      ],
+    }),
+    Bom.exists({
+      $or: [{ outputItemId: itemId }, { "components.itemId": itemId }],
+    }),
+    ProductionOrder.exists({
+      $or: [{ productId: itemId }, { "materials.itemId": itemId }],
+    }),
   ]);
-  return Boolean(tx || voucher || bom);
+  return Boolean(tx ?? voucher ?? bom ?? productionOrder);
 }
 
 type ItemListFilter = {
@@ -62,7 +77,12 @@ export async function listItemsPage(f: ItemListFilter & { page: number; pageSize
       .lean(),
     Item.countDocuments(filter),
   ]);
-  return { rows: rows.map(asStocked), total, page: f.page, pageSize: f.pageSize };
+  return {
+    rows: rows.map(asStocked),
+    total,
+    page: f.page,
+    pageSize: f.pageSize,
+  };
 }
 
 export async function createItem(input: any) {
@@ -106,4 +126,24 @@ export async function setItemActive(itemId: string, isActive: boolean) {
   }
   const res = await Item.updateOne({ _id: itemId }, { $set: { isActive } });
   if (res.matchedCount === 0) throw new Error("ITEM_NOT_FOUND");
+}
+
+export async function deleteItem(itemId: string) {
+  const item = await Item.exists({ _id: itemId });
+  if (!item) throw new Error("ITEM_NOT_FOUND");
+
+  const bom = await Bom.exists({
+    $or: [{ outputItemId: itemId }, { "components.itemId": itemId }],
+  });
+  if (bom) throw new Error("ITEM_HAS_BOM");
+
+  const referenced = await isItemReferenced(itemId);
+  if (referenced) throw new Error("ITEM_IN_USE");
+
+  const inventory = await Inventory.findOne({ itemId }).lean();
+  if (inventory && Number(inventory.onHand.toString()) !== 0) throw new Error("ITEM_HAS_STOCK");
+
+  await Inventory.deleteMany({ itemId });
+  const result = await Item.deleteOne({ _id: itemId });
+  if (result.deletedCount === 0) throw new Error("ITEM_NOT_FOUND");
 }

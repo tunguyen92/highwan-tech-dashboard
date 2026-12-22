@@ -365,11 +365,18 @@ export async function listProductionOrders(input: {
   if (input.status) match.status = input.status;
   if (input.productionLine) match.productionLine = input.productionLine;
   if (input.q) {
-    const search = {
-      $regex: input.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-      $options: "i",
-    };
-    match.$or = [{ orderNo: search }, { productCode: search }, { productName: search }];
+    const expression = new RegExp(input.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    const productIds = await Item.find(
+      { $or: [{ code: expression }, { name: expression }, { spec: expression }] },
+      { _id: 1 },
+    ).lean();
+    const search = { $regex: expression.source, $options: "i" };
+    match.$or = [
+      { orderNo: search },
+      { productCode: search },
+      { productName: search },
+      { productId: { $in: productIds.map((item) => item._id) } },
+    ];
   }
   const [orders, total] = await Promise.all([
     ProductionOrder.find(match)

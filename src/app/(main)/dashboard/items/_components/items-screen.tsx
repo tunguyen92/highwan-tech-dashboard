@@ -26,7 +26,7 @@ import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
 import type { ItemType } from "@/lib/wms/constants";
 import { formatPrice, formatQty } from "@/lib/wms/format";
 import type { ItemDTO } from "@/lib/wms/types";
-import { listItemsPageAction, setItemActiveAction } from "@/server/actions/items";
+import { deleteItemAction, listItemsPageAction, setItemActiveAction } from "@/server/actions/items";
 
 import { ConfirmDialog } from "../../_components/wms/confirm-dialogs";
 import { PageCard, tableClass } from "../../_components/wms/page-card";
@@ -45,6 +45,7 @@ export function ItemsScreen() {
   const t = useT();
   const queryClient = useQueryClient();
   const canWrite = useCan("item:write");
+  const canDelete = useCan("item:delete");
   const canReadPrice = useCan("item:price:read");
   const columnCount = canReadPrice ? 10 : 9;
   const [q, setQ] = useState("");
@@ -55,6 +56,7 @@ export function ItemsScreen() {
   const [form, setForm] = useState<{ item: ItemDTO | null } | null>(null);
   const [whereUsed, setWhereUsed] = useState<ItemDTO | null>(null);
   const [toggle, setToggle] = useState<ItemDTO | null>(null);
+  const [deleting, setDeleting] = useState<ItemDTO | null>(null);
 
   const { data, loading, failed, reload } = useCachedLoad(
     "items",
@@ -210,6 +212,14 @@ export function ItemsScreen() {
                               </DropdownMenuItem>
                             </>
                           ) : null}
+                          {canDelete ? (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem variant="destructive" onClick={() => setDeleting(item)}>
+                                {t("Delete")}
+                              </DropdownMenuItem>
+                            </>
+                          ) : null}
                         </DropdownMenuGroup>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -322,6 +332,27 @@ export function ItemsScreen() {
           if (result) {
             toast.success(t("Updated."));
             setToggle(null);
+            reload();
+          }
+        }}
+      />
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={t("Delete item {code}?", { code: deleting?.code })}
+        description={t("This item will be permanently deleted. If it is used by a BOM, the BOM must be deleted first.")}
+        confirmLabel={t("Delete")}
+        destructive
+        onConfirm={async () => {
+          if (!deleting) return;
+          const result = await unwrap(
+            invalidateWmsAfter(deleteItemAction(deleting._id), queryClient).then((response) =>
+              response.ok ? { ...response, data: true } : response,
+            ),
+          );
+          if (result) {
+            toast.success(t("Item deleted."));
+            setDeleting(null);
             reload();
           }
         }}

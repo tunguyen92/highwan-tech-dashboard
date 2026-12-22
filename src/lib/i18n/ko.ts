@@ -167,8 +167,16 @@ export const ko: Record<string, string> = {
   'Choose the finished or semi-finished item that needs a BOM. If the code already has an active BOM, open it and choose "Create new version".':
     'BOM이 필요한 완제품 또는 반제품을 선택하세요. 해당 코드에 활성 BOM이 있으면 열고 "새 버전 만들기"를 선택하세요.',
   "Finished / semi-finished item": "완제품 / 반제품",
+  "Item {code} was added without a BOM.": "품목 {code}이(가) 추가되었지만 BOM이 없습니다.",
+  "Create a BOM before using this product in production.": "이 제품을 생산에 사용하기 전에 BOM을 만드세요.",
+  "Ask a manager to create a BOM before using this product in production.":
+    "이 제품을 생산에 사용하기 전에 관리자에게 BOM 생성을 요청하세요.",
   "Item saved.": "품목이 저장되었습니다.",
   "Item added.": "품목이 추가되었습니다.",
+  "Delete item {code}?": "품목 {code}을(를) 삭제하시겠습니까?",
+  "This item will be permanently deleted. If it is used by a BOM, the BOM must be deleted first.":
+    "품목이 영구적으로 삭제됩니다. BOM에서 사용 중이면 관련 BOM을 먼저 삭제해야 합니다.",
+  "Item deleted.": "품목이 삭제되었습니다.",
   "Edit item {code}": "품목 {code} 편집",
   "Add item": "품목 추가",
   "Code, type and unit are locked once the item has vouchers, stock transactions or a BOM.":
@@ -533,10 +541,14 @@ export const ko: Record<string, string> = {
   "Item type does not fit the voucher type": "품목 유형이 전표 유형과 일치하지 않습니다",
   "Quantity must be greater than 0": "수량은 0보다 커야 합니다",
   "Quantity has more decimal places than allowed": "수량의 소수 자릿수가 허용치를 초과했습니다",
-  "Every component needs a valid quantity for its unit.": "각 구성품에는 해당 단위에 맞는 수량을 입력해야 합니다.",
+  "Every component needs a valid decimal quantity greater than 0.":
+    "각 구성품의 수량은 0보다 큰 유효한 소수여야 합니다.",
   "This item already has data, so its code, type and unit cannot be changed.":
     "이 품목에는 이미 데이터가 있어 코드, 유형 및 단위를 변경할 수 없습니다.",
   "The item still has stock and cannot be deactivated.": "품목의 재고가 남아 있어 사용 중지할 수 없습니다.",
+  "This item is used by a BOM and cannot be deleted. Delete the related BOMs first.":
+    "이 품목은 BOM에서 사용 중이므로 삭제할 수 없습니다. 관련 BOM을 먼저 삭제하세요.",
+  "This item has existing data and cannot be deleted.": "이 품목에는 기존 데이터가 있어 삭제할 수 없습니다.",
   "No active BOM for": "활성 BOM이 없습니다:",
   "The BOM contains a circular reference.": "BOM에 순환 참조가 있습니다.",
   "The BOM has too many levels.": "BOM 단계가 너무 많습니다.",
@@ -597,7 +609,7 @@ export const ko: Record<string, string> = {
   Production: "생산",
   "Production orders": "생산 지시",
   "Production order": "생산 지시",
-  "Search by order or product...": "생산 지시 또는 제품으로 검색...",
+  "Search by order, code, name, or specifications...": "생산 지시, 코드, 이름 또는 규격으로 검색...",
   "Create production order": "생산 지시 생성",
   "No production orders yet.": "생산 지시가 없습니다.",
   "Order no.": "지시 번호",

@@ -1,10 +1,9 @@
 import { Types } from "mongoose";
 
-import { maxQuantityDecimalPlacesForUnit } from "@/lib/wms/constants";
 import { BOM_STATUS, Bom } from "@/server/models/bom";
 import { ITEM_TYPE, Item } from "@/server/models/item";
 
-import { D, decimalsOf, isPositive } from "./decimal";
+import { D, isPositive } from "./decimal";
 
 type ComponentInput = { itemId: string; quantity: string | number; scrapPercent?: number; note?: string };
 
@@ -27,9 +26,6 @@ async function buildComponents(outputItemId: string, components: ComponentInput[
     if (!it.isActive) throw new Error(`BOM_ITEM_INACTIVE:${it.code}`);
     const q = D(l.quantity);
     if (!isPositive(q)) throw new Error("BOM_QTY_MUST_BE_POSITIVE");
-    if (decimalsOf(q) > maxQuantityDecimalPlacesForUnit(it.unit)) {
-      throw new Error(`QTY_TOO_MANY_DECIMALS:${it.code}`);
-    }
     return {
       itemId: it._id,
       itemCode: it.code,

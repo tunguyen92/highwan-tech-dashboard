@@ -3,6 +3,7 @@ import type { Role } from "./constants";
 export type Permission =
   | "item:read"
   | "item:write"
+  | "item:delete"
   | "item:price:read"
   | "bom:read"
   | "bom:write"
@@ -24,6 +25,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   ADMIN: [
     ...READ,
     "item:write",
+    "item:delete",
     "item:price:read",
     "bom:write",
     "bom:activate",

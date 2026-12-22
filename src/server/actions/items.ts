@@ -2,7 +2,7 @@
 
 import { can } from "@/lib/wms/permissions";
 import { run } from "@/server/lib/action";
-import { createItem, listItems, listItemsPage, setItemActive, updateItem } from "@/server/lib/item-service";
+import { createItem, deleteItem, listItems, listItemsPage, setItemActive, updateItem } from "@/server/lib/item-service";
 import {
   itemCreateSchema,
   itemFilterSchema,
@@ -63,6 +63,13 @@ export async function updateItemAction(itemId: unknown, input: unknown) {
 export async function setItemActiveAction(itemId: unknown, isActive: unknown) {
   return run("item:write", async () => {
     await setItemActive(objectId.parse(itemId), Boolean(isActive));
+    return null;
+  });
+}
+
+export async function deleteItemAction(itemId: unknown) {
+  return run("item:delete", async () => {
+    await deleteItem(objectId.parse(itemId));
     return null;
   });
 }

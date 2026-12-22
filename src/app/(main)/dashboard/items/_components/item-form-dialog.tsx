@@ -2,6 +2,8 @@
 
 import { useRef } from "react";
 
+import { useRouter } from "next/navigation";
+
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -28,6 +30,7 @@ import { invalidateWmsAfter, unwrapAs } from "@/lib/wms/action-client";
 import { ITEM_TYPE_LABEL, type ItemType, isQuantityValidForUnit, QTY_MAX_DECIMAL_PLACES } from "@/lib/wms/constants";
 import { formatPrice, parsePriceInput } from "@/lib/wms/format";
 import type { ItemDTO } from "@/lib/wms/types";
+import { createBomDraftAction } from "@/server/actions/boms";
 import { createItemAction, updateItemAction } from "@/server/actions/items";
 
 import { QtyInput } from "../../_components/wms/qty-input";
@@ -82,7 +85,9 @@ export function ItemFormDialog({
   onSaved: () => void;
 }) {
   const t = useT();
+  const router = useRouter();
   const queryClient = useQueryClient();
+  const canWriteBom = useCan("bom:write");
   const canManagePrice = useCan("item:price:read");
   const priceInputRef = useRef<HTMLInputElement>(null);
   const form = useForm<ItemFormValues>({
@@ -107,6 +112,14 @@ export function ItemFormDialog({
   const productionLines = includeCurrentOption(PRODUCTION_LINES, item?.productionLine);
   const units = includeCurrentOption(ITEM_UNITS, item?.unit);
 
+  async function createBom(itemId: string) {
+    const result = await unwrapAs<{ id: string }>(invalidateWmsAfter(createBomDraftAction(itemId, []), queryClient));
+    if (result) {
+      toast.success(t("Draft created. Now add the components."));
+      router.push(`/dashboard/boms/${result.id}`);
+    }
+  }
+
   async function submit(values: ItemFormValues) {
     const payload = {
       code: values.code.trim(),
@@ -122,11 +135,30 @@ export function ItemFormDialog({
       note: blankToUndefined(values.note),
     };
 
-    const result = await unwrapAs<unknown>(
+    const result = await unwrapAs<{ id: string } | ItemDTO>(
       invalidateWmsAfter<unknown>(item ? updateItemAction(item._id, payload) : createItemAction(payload), queryClient),
     );
     if (result !== null) {
-      toast.success(item ? t("Item saved.") : t("Item added."));
+      const createdItemId = !item && "id" in result ? result.id : null;
+      if (createdItemId && values.type === "PRODUCT") {
+        toast.warning(t("Item {code} was added without a BOM.", { code: values.code.trim() }), {
+          description: canWriteBom
+            ? t("Create a BOM before using this product in production.")
+            : t("Ask a manager to create a BOM before using this product in production."),
+          ...(canWriteBom
+            ? {
+                action: {
+                  label: t("Create BOM"),
+                  onClick: () => {
+                    void createBom(createdItemId);
+                  },
+                },
+              }
+            : {}),
+        });
+      } else {
+        toast.success(item ? t("Item saved.") : t("Item added."));
+      }
       onSaved();
     }
   }
