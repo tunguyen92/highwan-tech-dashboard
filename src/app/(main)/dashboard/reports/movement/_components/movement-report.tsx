@@ -20,7 +20,7 @@ import { PageCard, tableClass } from "../../../_components/wms/page-card";
 import { EmptyRow, LoadingRows } from "../../../_components/wms/table-states";
 import { useCachedLoad } from "../../../_components/wms/use-cached-load";
 
-type TypeFilter = "ALL" | "MATERIAL" | "SEMI" | "PRODUCT";
+type CategoryFilter = "ALL" | "MATERIAL" | "SEMI" | "PRODUCT";
 
 export function MovementReport({
   from,
@@ -34,13 +34,13 @@ export function MovementReport({
   setTo: (value: string) => void;
 }) {
   const t = useT();
-  const [type, setType] = useState<TypeFilter>("ALL");
+  const [category, setCategory] = useState<CategoryFilter>("ALL");
 
   const { data, loading, failed, refreshing, reload, fetchFresh } = useCachedLoad(
     "movement-report",
     "report",
-    () => unwrapAs<SummaryRow[]>(stockSummaryAction({ from, to, type: type === "ALL" ? undefined : type })),
-    [from, to, type],
+    () => unwrapAs<SummaryRow[]>(stockSummaryAction({ from, to, category: category === "ALL" ? undefined : category })),
+    [from, to, category],
   );
   const rows = data ?? [];
 
@@ -117,7 +117,7 @@ export function MovementReport({
           <FieldLabel htmlFor="nxt-to">{t("To")}</FieldLabel>
           <CalendarDatePicker id="nxt-to" value={to} min={from} onChange={setTo} />
         </Field>
-        <Tabs value={type} onValueChange={(value) => setType(value as TypeFilter)}>
+        <Tabs value={category} onValueChange={(value) => setCategory(value as CategoryFilter)}>
           <TabsList>
             <TabsTrigger value="ALL">{t("All")}</TabsTrigger>
             <TabsTrigger value="MATERIAL">{t("Raw material")}</TabsTrigger>

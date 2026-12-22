@@ -1,7 +1,6 @@
 import Decimal from "decimal.js";
 
 import {
-  ITEM_TYPE,
   SALE_PRODUCTION_LINE_NAMES,
   type SaleProductionLine,
   saleProductionLineFromVoucherNo,
@@ -14,6 +13,7 @@ import { Item } from "@/server/models/item";
 import { Voucher } from "@/server/models/voucher";
 
 import { vnPeriod } from "./decimal";
+import { itemCapabilityQuery } from "./item-service";
 
 const ReportDecimal = Decimal.clone({ precision: 150 });
 
@@ -66,7 +66,7 @@ export async function getSaleAmounts(from: Date, to: Date) {
     SALE_PRODUCTION_LINE_NAMES.map((line) => [line, new Map<string, SaleAmountReport["rows"][number]>()]),
   ) as Record<SaleProductionLine, Map<string, SaleAmountReport["rows"][number]>>;
 
-  const items = await Item.find({ type: ITEM_TYPE.PRODUCT }, "code name spec price").lean();
+  const items = await Item.find(itemCapabilityQuery("sell"), "code name spec price").lean();
   const itemById = new Map(items.map((item) => [String(item._id), item]));
   const vouchers = await Voucher.find({
     type: VOUCHER_TYPE.EXPORT_PRODUCT,

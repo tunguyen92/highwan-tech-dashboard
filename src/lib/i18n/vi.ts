@@ -169,6 +169,10 @@ export const vi: Record<string, string> = {
   'Choose the finished or semi-finished item that needs a BOM. If the code already has an active BOM, open it and choose "Create new version".':
     'Chọn thành phẩm hoặc bán thành phẩm cần lập định mức. Nếu mã đã có định mức đang áp dụng, hãy mở định mức đó và chọn "Tạo phiên bản mới".',
   "Finished / semi-finished item": "Thành phẩm / bán thành phẩm",
+  "Item to manufacture": "Mã hàng cần sản xuất",
+  "Select a manufacturable item.": "Chọn một mã hàng có khả năng sản xuất.",
+  'Choose an item enabled for manufacturing that needs a BOM. If the code already has an active BOM, open it and choose "Create new version".':
+    'Chọn mã hàng có khả năng sản xuất cần BOM. Nếu mã đã có BOM đang hiệu lực, hãy mở và chọn "Tạo phiên bản mới".',
   "Item {code} was added without a BOM.": "Đã thêm mã {code} nhưng chưa có định mức BOM.",
   "Create a BOM before using this product in production.": "Hãy tạo BOM trước khi dùng thành phẩm này trong sản xuất.",
   "Ask a manager to create a BOM before using this product in production.":
@@ -181,8 +185,20 @@ export const vi: Record<string, string> = {
   "Item deleted.": "Đã xóa mã hàng.",
   "Edit item {code}": "Sửa mã hàng {code}",
   "Add item": "Thêm mã hàng",
-  "Code, type and unit are locked once the item has vouchers, stock transactions or a BOM.":
-    "Mã, loại và đơn vị sẽ bị khóa khi mã hàng đã có phiếu, giao dịch kho hoặc định mức.",
+  "Code, category and unit are locked once the item has vouchers, stock transactions or a BOM.":
+    "Mã, phân loại và đơn vị sẽ bị khóa khi mã hàng đã có phiếu, giao dịch kho hoặc định mức.",
+  Category: "Phân loại",
+  "Item capabilities": "Khả năng sử dụng",
+  "Capabilities control which inventory and production operations accept this item.":
+    "Các khả năng này quyết định mã hàng được dùng trong nghiệp vụ kho và sản xuất nào.",
+  "Can receive purchases": "Có thể nhập mua",
+  "Can be sold": "Có thể xuất bán",
+  "Can be manufactured / produced": "Có thể sản xuất",
+  "Can be consumed in production": "Dùng làm vật tư",
+  "Select at least one capability.": "Chọn ít nhất một khả năng.",
+  "Create a BOM before using this item in production.": "Hãy tạo BOM trước khi sử dụng mã hàng này trong sản xuất.",
+  "Ask a manager to create a BOM before using this item in production.":
+    "Hãy nhờ quản lý tạo BOM trước khi sử dụng mã hàng này trong sản xuất.",
   "Minimum stock": "Tồn tối thiểu",
   "Semi-finished items are stocked and can also be used as components in another product's BOM.":
     "Bán thành phẩm được lưu kho và có thể dùng làm thành phần trong định mức của sản phẩm khác.",
@@ -197,6 +213,8 @@ export const vi: Record<string, string> = {
   "Item catalog": "Danh mục mã hàng",
   "Raw materials, semi-finished and finished products. Semi-finished items can be stocked and used in BOMs.":
     "Nguyên liệu, bán thành phẩm và thành phẩm. Bán thành phẩm có thể lưu kho và dùng trong định mức.",
+  "Classify items and configure whether each one can be purchased, sold, manufactured or consumed.":
+    "Phân loại mã hàng và cấu hình khả năng nhập mua, bán, sản xuất hoặc tiêu hao.",
   "Raw material": "Nguyên liệu",
   "Semi-finished": "Bán thành phẩm",
   "Finished product": "Thành phẩm",
@@ -465,6 +483,7 @@ export const vi: Record<string, string> = {
   "In use": "Đang áp dụng",
   Superseded: "Đã thay thế",
   "Receive raw materials": "Nhập nguyên liệu",
+  "Purchase receipt": "Nhập mua hàng",
   "Receive from production": "Nhập từ sản xuất",
   "Other receipt": "Nhập khác",
   "Sale issue": "Xuất bán hàng",
@@ -536,17 +555,18 @@ export const vi: Record<string, string> = {
   "The voucher contains a duplicate item.": "Phiếu có mã hàng bị trùng.",
   "Invalid voucher type.": "Loại phiếu không hợp lệ.",
   "A cancellation reason is required.": "Cần nhập lý do hủy.",
-  "Finished product not found.": "Không tìm thấy thành phẩm.",
+  "Manufacturable item not found.": "Không tìm thấy mã hàng có thể sản xuất.",
   "Item not found": "Không tìm thấy mã hàng",
   "Item is deactivated": "Mã hàng đã ngừng sử dụng",
   "This item is not stocked": "Mã hàng này không lưu kho",
-  "Item type does not fit the voucher type": "Loại mã hàng không phù hợp với loại phiếu",
+  "Item capabilities do not fit the voucher type": "Khả năng của mã hàng không phù hợp với loại phiếu",
+  "Item cannot be consumed in production": "Mã hàng không được phép sử dụng trong sản xuất",
   "Quantity must be greater than 0": "Số lượng phải lớn hơn 0",
   "Quantity has more decimal places than allowed": "Số lượng vượt quá số chữ số thập phân cho phép",
   "Every component needs a valid decimal quantity greater than 0.":
     "Mỗi thành phần cần số lượng thập phân hợp lệ lớn hơn 0.",
-  "This item already has data, so its code, type and unit cannot be changed.":
-    "Mã hàng đã phát sinh dữ liệu, không được đổi mã, loại hoặc đơn vị.",
+  "This item already has data, so its code, category and unit cannot be changed.":
+    "Mã hàng đã phát sinh dữ liệu, không được đổi mã, phân loại hoặc đơn vị.",
   "The item still has stock and cannot be deactivated.": "Mã hàng còn tồn kho, không thể ngừng sử dụng.",
   "This item is used by a BOM and cannot be deleted. Delete the related BOMs first.":
     "Mã hàng đang được sử dụng trong BOM và không thể xóa. Hãy xóa các BOM liên quan trước.",
@@ -559,9 +579,10 @@ export const vi: Record<string, string> = {
   "The BOM has no lines.": "Định mức chưa có dòng nào.",
   "BOM quantities must be greater than 0.": "Số lượng định mức phải lớn hơn 0.",
   "Only draft BOMs can be activated.": "Chỉ kích hoạt được định mức nháp.",
-  "A BOM can only be created for finished or semi-finished items.":
-    "Định mức chỉ lập cho thành phẩm hoặc bán thành phẩm.",
-  "A finished product cannot be a BOM component": "Thành phẩm không được là thành phần của định mức",
+  "A BOM can only be created for items enabled for manufacturing.":
+    "Chỉ được tạo định mức cho mã hàng đã bật khả năng sản xuất.",
+  "A BOM component must be enabled for production consumption.":
+    "Thành phần định mức phải được bật khả năng sử dụng trong sản xuất.",
   "An item in the BOM does not exist.": "Có mã hàng trong định mức không tồn tại.",
   "A BOM item is deactivated": "Có mã hàng trong định mức đã ngừng sử dụng",
   "A draft of this BOM already exists.": "Đã có bản nháp của định mức này.",

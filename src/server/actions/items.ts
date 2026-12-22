@@ -2,7 +2,15 @@
 
 import { can } from "@/lib/wms/permissions";
 import { run } from "@/server/lib/action";
-import { createItem, deleteItem, listItems, listItemsPage, setItemActive, updateItem } from "@/server/lib/item-service";
+import {
+  createItem,
+  deleteItem,
+  listItems,
+  listItemsPage,
+  setItemActive,
+  updateItem,
+  withItemCapabilities,
+} from "@/server/lib/item-service";
 import {
   itemCreateSchema,
   itemFilterSchema,
@@ -35,7 +43,9 @@ export async function listItemsPageAction(input: unknown = {}) {
 export async function getItemAction(itemId: unknown) {
   return run("item:read", async (user) => {
     const item = await Item.findById(objectId.parse(itemId)).lean();
-    return item && !can(user.role, "item:price:read") ? withoutPrice(item) : item;
+    if (!item) return item;
+    const normalized = withItemCapabilities(item);
+    return can(user.role, "item:price:read") ? normalized : withoutPrice(normalized);
   });
 }
 

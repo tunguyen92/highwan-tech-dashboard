@@ -1,7 +1,7 @@
 import Decimal from "decimal.js";
 import mongoose, { type ClientSession, Types } from "mongoose";
 
-import { maxQuantityDecimalPlacesForUnit, VOUCHER_TYPE } from "@/lib/wms/constants";
+import { maxQuantityDecimalPlacesForUnit, VOUCHER_TYPE, voucherAllowsItem } from "@/lib/wms/constants";
 import { BOM_STATUS, Bom } from "@/server/models/bom";
 import { Counter } from "@/server/models/counter";
 import { Inventory } from "@/server/models/inventory";
@@ -160,8 +160,8 @@ export async function confirmVoucherInTransaction(
     const it = byId.get(String(l.itemId));
     if (!it) throw new Error(`ITEM_NOT_FOUND:${l.itemCode}`);
     if (!it.isActive) throw new Error(`ITEM_INACTIVE:${it.code}`);
-    if (!rule.allowed.includes(it.type)) {
-      throw new Error(`ITEM_TYPE_NOT_ALLOWED:${it.code}`);
+    if (!voucherAllowsItem(it, v.type)) {
+      throw new Error(`ITEM_CAPABILITY_NOT_ALLOWED:${it.code}`);
     }
     if (!isPositive(l.quantity)) throw new Error(`QTY_MUST_BE_POSITIVE:${it.code}`);
     if (decimalsOf(l.quantity) > maxQuantityDecimalPlacesForUnit(it.unit)) {

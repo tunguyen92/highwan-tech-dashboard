@@ -3,8 +3,7 @@ import { type PipelineStage, Types } from "mongoose";
 
 import {
   DEFAULT_RECONCILIATION_TOLERANCE_PERCENT,
-  ITEM_TYPE,
-  type ItemType,
+  type ItemCategory,
   VOUCHER_STATUS,
   VOUCHER_TYPE,
 } from "@/lib/wms/constants";
@@ -14,10 +13,11 @@ import { Voucher } from "@/server/models/voucher";
 
 import { explodeBom } from "./bom-explode";
 import { vnPeriod } from "./decimal";
+import { itemCapabilityQuery } from "./item-service";
 
 const dec = (v: any) => new Decimal(v ? v.toString() : 0);
 
-type CurrentStockFilter = { type?: ItemType; lowOnly: boolean; q?: string };
+type CurrentStockFilter = { category?: ItemCategory; lowOnly: boolean; q?: string };
 type CurrentStockAggregateRow = {
   _id: Types.ObjectId;
   code: string;
@@ -25,7 +25,7 @@ type CurrentStockAggregateRow = {
   spec?: string;
   productionLine?: string;
   unit: string;
-  type: ItemType;
+  category: ItemCategory;
   onHand: Types.Decimal128;
   wipQuantity: Types.Decimal128;
   finalStock: Types.Decimal128;
@@ -41,7 +41,7 @@ type CurrentStockPageAggregation = {
 
 function currentStockBaseStages(f: CurrentStockFilter): PipelineStage[] {
   const match: Record<string, unknown> = { isActive: true };
-  if (f.type) match.type = f.type;
+  if (f.category) match.category = f.category;
   if (f.q) {
     const re = new RegExp(f.q.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&"), "i");
     match.$or = [{ code: re }, { name: re }, { spec: re }];
@@ -118,7 +118,7 @@ function mapCurrentStockRows(rows: CurrentStockAggregateRow[]) {
     spec: r.spec,
     productionLine: r.productionLine,
     unit: r.unit,
-    type: r.type,
+    category: r.category,
     onHand: dec(r.onHand).toString(),
     wipQuantity: dec(r.wipQuantity).toString(),
     finalStock: dec(r.finalStock).toString(),
@@ -135,7 +135,7 @@ export const vnDayStart = (ymd: string) => new Date(`${ymd}T00:00:00+07:00`);
  * Stock Summary (opening / in / out / closing) for [from, to)
  * Reversals (voucher cancellations) count in the period of cancellation: cancelling an export voucher shows up in the In column of that period.
  */
-export async function getStockSummary(from: Date, to: Date, type?: ItemType) {
+export async function getStockSummary(from: Date, to: Date, category?: ItemCategory) {
   const zero = { $toDecimal: 0 };
   const rows = await StockTransaction.aggregate([
     { $match: { businessDate: { $lt: to } } },
@@ -250,7 +250,7 @@ export async function getStockSummary(from: Date, to: Date, type?: ItemType) {
     },
     { $lookup: { from: "items", localField: "_id", foreignField: "_id", as: "item" } },
     { $unwind: "$item" },
-    ...(type ? [{ $match: { "item.type": type } }] : []),
+    ...(category ? [{ $match: { "item.category": category } }] : []),
     { $sort: { "item.code": 1 } },
   ]);
 
@@ -264,7 +264,7 @@ export async function getStockSummary(from: Date, to: Date, type?: ItemType) {
       name: r.item.name,
       spec: r.item.spec,
       unit: r.item.unit,
-      type: r.item.type,
+      category: r.item.category,
       opening: opening.toString(),
       in: inQty.toString(),
       out: outQty.toString(),
@@ -337,7 +337,7 @@ export async function getMonthlyReconciliation(
   onlyAbnormal = false,
 ) {
   const [outputs, components] = await Promise.all([
-    Item.find({ type: { $ne: ITEM_TYPE.MATERIAL } }, "_id").lean(),
+    Item.find(itemCapabilityQuery("manufacture"), "_id").lean(),
     Item.find({}, "_id").lean(),
   ]);
   const [produced, issued] = await Promise.all([

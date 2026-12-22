@@ -15,7 +15,7 @@ const ICON = { MATERIAL: Cpu, SEMI: Layers, PRODUCT: Package } as const;
 
 function TreeNode({ node, depth }: { node: BomTreeNodeDTO; depth: number }) {
   const t = useT();
-  const Icon = ICON[node.type];
+  const Icon = ICON[node.category];
   return (
     <li>
       <div className="flex flex-wrap items-center gap-2 py-1.5 text-sm" style={{ paddingLeft: depth * 24 }}>

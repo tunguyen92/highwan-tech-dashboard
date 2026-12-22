@@ -167,6 +167,10 @@ export const ko: Record<string, string> = {
   'Choose the finished or semi-finished item that needs a BOM. If the code already has an active BOM, open it and choose "Create new version".':
     'BOM이 필요한 완제품 또는 반제품을 선택하세요. 해당 코드에 활성 BOM이 있으면 열고 "새 버전 만들기"를 선택하세요.',
   "Finished / semi-finished item": "완제품 / 반제품",
+  "Item to manufacture": "생산 품목",
+  "Select a manufacturable item.": "생산 가능한 품목을 선택하세요.",
+  'Choose an item enabled for manufacturing that needs a BOM. If the code already has an active BOM, open it and choose "Create new version".':
+    'BOM이 필요한 생산 가능 품목을 선택하세요. 활성 BOM이 이미 있으면 열어서 "새 버전 생성"을 선택하세요.',
   "Item {code} was added without a BOM.": "품목 {code}이(가) 추가되었지만 BOM이 없습니다.",
   "Create a BOM before using this product in production.": "이 제품을 생산에 사용하기 전에 BOM을 만드세요.",
   "Ask a manager to create a BOM before using this product in production.":
@@ -179,8 +183,20 @@ export const ko: Record<string, string> = {
   "Item deleted.": "품목이 삭제되었습니다.",
   "Edit item {code}": "품목 {code} 편집",
   "Add item": "품목 추가",
-  "Code, type and unit are locked once the item has vouchers, stock transactions or a BOM.":
-    "전표, 재고 거래 또는 BOM이 있는 품목은 코드, 유형 및 단위를 변경할 수 없습니다.",
+  "Code, category and unit are locked once the item has vouchers, stock transactions or a BOM.":
+    "전표, 재고 거래 또는 BOM이 있는 품목은 코드, 분류 및 단위를 변경할 수 없습니다.",
+  Category: "분류",
+  "Item capabilities": "품목 사용 기능",
+  "Capabilities control which inventory and production operations accept this item.":
+    "이 기능은 재고 및 생산 작업에서 품목 사용 가능 여부를 결정합니다.",
+  "Can receive purchases": "구매 입고 가능",
+  "Can be sold": "판매 가능",
+  "Can be manufactured / produced": "생산 가능",
+  "Can be consumed in production": "생산 투입 가능",
+  "Select at least one capability.": "기능을 하나 이상 선택하세요.",
+  "Create a BOM before using this item in production.": "생산에 사용하기 전에 이 품목의 BOM을 생성하세요.",
+  "Ask a manager to create a BOM before using this item in production.":
+    "생산에 사용하기 전에 관리자에게 이 품목의 BOM 생성을 요청하세요.",
   "Minimum stock": "최소 재고",
   "Semi-finished items are stocked and can also be used as components in another product's BOM.":
     "반제품은 재고로 관리되며 다른 제품의 BOM 구성품으로도 사용할 수 있습니다.",
@@ -194,6 +210,8 @@ export const ko: Record<string, string> = {
   "Item catalog": "품목 카탈로그",
   "Raw materials, semi-finished and finished products. Semi-finished items can be stocked and used in BOMs.":
     "원자재, 반제품 및 완제품입니다. 반제품은 재고로 관리하고 BOM에 사용할 수 있습니다.",
+  "Classify items and configure whether each one can be purchased, sold, manufactured or consumed.":
+    "품목을 분류하고 구매, 판매, 생산 또는 투입 가능 여부를 설정합니다.",
   "Raw material": "원자재",
   "Semi-finished": "반제품",
   "Finished product": "완제품",
@@ -463,6 +481,7 @@ export const ko: Record<string, string> = {
   "In use": "사용 중",
   Superseded: "대체됨",
   "Receive raw materials": "원자재 입고",
+  "Purchase receipt": "구매 입고",
   "Other receipt": "기타 입고",
   "Receive from production": "생산 입고",
   "Sale issue": "판매 출고",
@@ -534,17 +553,18 @@ export const ko: Record<string, string> = {
   "The voucher contains a duplicate item.": "전표에 중복 품목이 있습니다.",
   "Invalid voucher type.": "잘못된 전표 유형입니다.",
   "A cancellation reason is required.": "취소 사유를 입력해야 합니다.",
-  "Finished product not found.": "완제품을 찾을 수 없습니다.",
+  "Manufacturable item not found.": "생산 가능한 품목을 찾을 수 없습니다.",
   "Item not found": "품목을 찾을 수 없습니다",
   "Item is deactivated": "품목이 사용 중지되었습니다",
   "This item is not stocked": "이 품목은 재고로 관리되지 않습니다",
-  "Item type does not fit the voucher type": "품목 유형이 전표 유형과 일치하지 않습니다",
+  "Item capabilities do not fit the voucher type": "품목 기능이 전표 유형과 일치하지 않습니다",
+  "Item cannot be consumed in production": "생산에 사용할 수 없는 품목입니다",
   "Quantity must be greater than 0": "수량은 0보다 커야 합니다",
   "Quantity has more decimal places than allowed": "수량의 소수 자릿수가 허용치를 초과했습니다",
   "Every component needs a valid decimal quantity greater than 0.":
     "각 구성품의 수량은 0보다 큰 유효한 소수여야 합니다.",
-  "This item already has data, so its code, type and unit cannot be changed.":
-    "이 품목에는 이미 데이터가 있어 코드, 유형 및 단위를 변경할 수 없습니다.",
+  "This item already has data, so its code, category and unit cannot be changed.":
+    "이 품목에는 이미 데이터가 있어 코드, 분류 및 단위를 변경할 수 없습니다.",
   "The item still has stock and cannot be deactivated.": "품목의 재고가 남아 있어 사용 중지할 수 없습니다.",
   "This item is used by a BOM and cannot be deleted. Delete the related BOMs first.":
     "이 품목은 BOM에서 사용 중이므로 삭제할 수 없습니다. 관련 BOM을 먼저 삭제하세요.",
@@ -557,9 +577,9 @@ export const ko: Record<string, string> = {
   "The BOM has no lines.": "BOM에 행이 없습니다.",
   "BOM quantities must be greater than 0.": "BOM 수량은 0보다 커야 합니다.",
   "Only draft BOMs can be activated.": "초안 BOM만 활성화할 수 있습니다.",
-  "A BOM can only be created for finished or semi-finished items.":
-    "BOM은 완제품 또는 반제품에 대해서만 만들 수 있습니다.",
-  "A finished product cannot be a BOM component": "완제품은 BOM 구성품이 될 수 없습니다",
+  "A BOM can only be created for items enabled for manufacturing.": "생산이 가능한 품목에만 BOM을 생성할 수 있습니다.",
+  "A BOM component must be enabled for production consumption.":
+    "BOM 구성품은 생산 투입 기능이 활성화되어 있어야 합니다.",
   "An item in the BOM does not exist.": "BOM의 품목이 존재하지 않습니다.",
   "A BOM item is deactivated": "BOM 품목이 사용 중지되었습니다",
   "A draft of this BOM already exists.": "이 BOM의 초안이 이미 있습니다.",

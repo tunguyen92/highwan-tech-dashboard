@@ -2,6 +2,7 @@ import Decimal from "decimal.js";
 import mongoose, { type ClientSession, Types } from "mongoose";
 
 import {
+  itemHasCapability,
   maxQuantityDecimalPlacesForUnit,
   PRODUCTION_ORDER_STATUS,
   type ProductionOrderStatus,
@@ -9,7 +10,7 @@ import {
 } from "@/lib/wms/constants";
 import { BOM_STATUS, Bom } from "@/server/models/bom";
 import { Counter } from "@/server/models/counter";
-import { ITEM_TYPE, Item } from "@/server/models/item";
+import { Item } from "@/server/models/item";
 import { type IProductionOrder, ProductionOrder } from "@/server/models/production-order";
 import { Voucher } from "@/server/models/voucher";
 
@@ -74,7 +75,9 @@ export async function createProductionOrders(inputs: CreateInput[], userId: stri
       const createdIds: string[] = [];
       for (const input of inputs) {
         const product = await Item.findById(input.productId).session(session);
-        if (!product || !product.isActive || product.type === ITEM_TYPE.MATERIAL) throw new Error("PRODUCT_NOT_FOUND");
+        if (!product || !product.isActive || !itemHasCapability(product, "manufacture")) {
+          throw new Error("PRODUCT_NOT_FOUND");
+        }
         const quantity = new Decimal(input.plannedQuantity);
         if (!quantity.greaterThan(0)) throw new Error("QTY_MUST_BE_POSITIVE");
         if (quantity.decimalPlaces() > maxQuantityDecimalPlacesForUnit(product.unit)) {
@@ -103,6 +106,7 @@ export async function createProductionOrders(inputs: CreateInput[], userId: stri
           const item = componentById.get(itemId);
           if (!item) throw new Error(`ITEM_NOT_FOUND:${itemId}`);
           if (!item.isActive) throw new Error(`BOM_ITEM_INACTIVE:${item.code}`);
+          if (!itemHasCapability(item, "consume")) throw new Error(`BOM_ITEM_NOT_CONSUMABLE:${item.code}`);
           const rounded = need.norm.toDecimalPlaces(maxQuantityDecimalPlacesForUnit(item.unit), Decimal.ROUND_UP);
           return {
             itemId: item._id,

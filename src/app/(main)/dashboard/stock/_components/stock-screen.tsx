@@ -25,7 +25,7 @@ import { EmptyRow, LoadingRows } from "../../_components/wms/table-states";
 import { useCachedLoad } from "../../_components/wms/use-cached-load";
 import { StockCardSheet } from "./stock-card-sheet";
 
-type TypeFilter = "ALL" | "MATERIAL" | "SEMI" | "PRODUCT";
+type CategoryFilter = "ALL" | "MATERIAL" | "SEMI" | "PRODUCT";
 type StockListResult = {
   rows: StockRow[];
   total: number;
@@ -38,7 +38,7 @@ export function StockScreen() {
   const t = useT();
 
   const [q, setQ] = useState("");
-  const [type, setType] = useState<TypeFilter>("ALL");
+  const [category, setCategory] = useState<CategoryFilter>("ALL");
   const [lowOnly, setLowOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -50,14 +50,14 @@ export function StockScreen() {
     () =>
       unwrapAs<StockListResult>(
         currentStockPageAction({
-          type: type === "ALL" ? undefined : type,
+          category: category === "ALL" ? undefined : category,
           lowOnly,
           q: q || undefined,
           page,
           pageSize,
         }),
       ),
-    [type, lowOnly, q, page, pageSize],
+    [category, lowOnly, q, page, pageSize],
   );
 
   const rows = data?.rows ?? [];
@@ -74,7 +74,7 @@ export function StockScreen() {
 
   async function exportExcel() {
     const allRows = await unwrapAs<StockRow[]>(
-      currentStockAction({ type: type === "ALL" ? undefined : type, lowOnly, q: q || undefined }),
+      currentStockAction({ category: category === "ALL" ? undefined : category, lowOnly, q: q || undefined }),
     );
     if (allRows === null) return;
     await downloadExcel(
@@ -130,9 +130,9 @@ export function StockScreen() {
       >
         <div className="flex flex-wrap items-center justify-between gap-3 px-4">
           <Tabs
-            value={type}
+            value={category}
             onValueChange={(value) => {
-              setType(value as TypeFilter);
+              setCategory(value as CategoryFilter);
               setPage(1);
             }}
           >

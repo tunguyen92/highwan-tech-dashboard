@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -19,7 +19,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -27,7 +35,14 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n/provider";
 import { invalidateWmsAfter, unwrapAs } from "@/lib/wms/action-client";
-import { ITEM_TYPE_LABEL, type ItemType, isQuantityValidForUnit, QTY_MAX_DECIMAL_PLACES } from "@/lib/wms/constants";
+import {
+  DEFAULT_ITEM_CAPABILITIES,
+  ITEM_CATEGORY_LABEL,
+  type ItemCategory,
+  isQuantityValidForUnit,
+  itemCapabilities,
+  QTY_MAX_DECIMAL_PLACES,
+} from "@/lib/wms/constants";
 import { formatPrice, parsePriceInput } from "@/lib/wms/format";
 import type { ItemDTO } from "@/lib/wms/types";
 import { createBomDraftAction } from "@/server/actions/boms";
@@ -41,9 +56,15 @@ const ITEM_UNITS = ["BOTTLE", "BOX", "EA", "KG", "M", "PRODUCT", "ROLL", "SET", 
 const PRODUCTION_LINES = ["BIDET", "AL", "LW ASSY", "LW/BT", "BLOWER", "FUSE ASSY"];
 const includeCurrentOption = (options: string[], current?: string) =>
   current && !options.includes(current) ? [current, ...options] : options;
-const itemTypeValues = Object.keys(ITEM_TYPE_LABEL) as [ItemType, ...ItemType[]];
+const itemCategoryValues = Object.keys(ITEM_CATEGORY_LABEL) as [ItemCategory, ...ItemCategory[]];
 const quantityPattern = new RegExp(`^\\d+(\\.\\d{1,${QTY_MAX_DECIMAL_PLACES}})?$`);
 const pricePattern = /^\d+(\.\d{1,2})?$/;
+const capabilityFields = [
+  { key: "purchase", label: "Can receive purchases" },
+  { key: "sell", label: "Can be sold" },
+  { key: "manufacture", label: "Can be manufactured / produced" },
+  { key: "consume", label: "Can be consumed in production" },
+] as const;
 
 const itemFormSchema = z
   .object({
@@ -55,7 +76,15 @@ const itemFormSchema = z
       .string()
       .max(100)
       .refine((value) => value === "" || pricePattern.test(value), "Enter a price with up to 2 decimal places."),
-    type: z.enum(itemTypeValues),
+    category: z.enum(itemCategoryValues),
+    capabilities: z
+      .object({
+        purchase: z.boolean(),
+        sell: z.boolean(),
+        manufacture: z.boolean(),
+        consume: z.boolean(),
+      })
+      .refine((capabilities) => Object.values(capabilities).some(Boolean), "Select at least one capability."),
     unit: z.string().trim().min(1, "Select a unit.").max(20),
     minStock: z.string().refine((value) => value === "" || quantityPattern.test(value), "Enter a valid quantity."),
     exclude: z.boolean(),
@@ -99,7 +128,11 @@ export function ItemFormDialog({
       spec: item?.spec ?? "",
       productionLine: item?.productionLine ?? "",
       price: item?.price ?? "",
-      type: item?.type ?? "MATERIAL",
+      category: item?.category ?? "MATERIAL",
+      capabilities: itemCapabilities({
+        category: item?.category ?? "MATERIAL",
+        capabilities: item?.capabilities,
+      }),
       unit: item?.unit ?? "",
       minStock: item?.minStock ?? "0",
       exclude: item?.excludeFromReconciliation ?? false,
@@ -108,7 +141,6 @@ export function ItemFormDialog({
     },
   });
   const { errors, isSubmitting, isValid } = form.formState;
-  const type = useWatch({ control: form.control, name: "type" });
   const productionLines = includeCurrentOption(PRODUCTION_LINES, item?.productionLine);
   const units = includeCurrentOption(ITEM_UNITS, item?.unit);
 
@@ -127,7 +159,8 @@ export function ItemFormDialog({
       spec: blankToUndefined(values.spec),
       productionLine: blankToUndefined(values.productionLine),
       ...(canManagePrice ? { price: blankToUndefined(values.price) } : {}),
-      type: values.type,
+      category: values.category,
+      capabilities: values.capabilities,
       unit: values.unit.trim(),
       minStock: values.minStock === "" ? "0" : values.minStock,
       excludeFromReconciliation: values.exclude,
@@ -140,11 +173,11 @@ export function ItemFormDialog({
     );
     if (result !== null) {
       const createdItemId = !item && "id" in result ? result.id : null;
-      if (createdItemId && values.type === "PRODUCT") {
+      if (createdItemId && values.capabilities.manufacture) {
         toast.warning(t("Item {code} was added without a BOM.", { code: values.code.trim() }), {
           description: canWriteBom
-            ? t("Create a BOM before using this product in production.")
-            : t("Ask a manager to create a BOM before using this product in production."),
+            ? t("Create a BOM before using this item in production.")
+            : t("Ask a manager to create a BOM before using this item in production."),
           ...(canWriteBom
             ? {
                 action: {
@@ -169,7 +202,7 @@ export function ItemFormDialog({
         <DialogHeader>
           <DialogTitle>{item ? t("Edit item {code}", { code: item.code }) : t("Add item")}</DialogTitle>
           <DialogDescription>
-            {t("Code, type and unit are locked once the item has vouchers, stock transactions or a BOM.")}
+            {t("Code, category and unit are locked once the item has vouchers, stock transactions or a BOM.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -183,13 +216,24 @@ export function ItemFormDialog({
               </Field>
               <Controller
                 control={form.control}
-                name="type"
+                name="category"
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="item-type">{t("Type")} *</FieldLabel>
-                    <Select name={field.name} value={field.value} onValueChange={field.onChange}>
+                    <FieldLabel htmlFor="item-category">{t("Category")} *</FieldLabel>
+                    <Select
+                      name={field.name}
+                      value={field.value}
+                      onValueChange={(nextCategory) => {
+                        field.onChange(nextCategory);
+                        form.setValue(
+                          "capabilities",
+                          { ...DEFAULT_ITEM_CAPABILITIES[nextCategory as ItemCategory] },
+                          { shouldDirty: true, shouldValidate: true },
+                        );
+                      }}
+                    >
                       <SelectTrigger
-                        id="item-type"
+                        id="item-category"
                         className="w-full"
                         ref={field.ref}
                         onBlur={field.onBlur}
@@ -199,9 +243,9 @@ export function ItemFormDialog({
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
-                          {(Object.keys(ITEM_TYPE_LABEL) as ItemType[]).map((key) => (
+                          {(Object.keys(ITEM_CATEGORY_LABEL) as ItemCategory[]).map((key) => (
                             <SelectItem key={key} value={key}>
-                              {t(ITEM_TYPE_LABEL[key])}
+                              {t(ITEM_CATEGORY_LABEL[key])}
                             </SelectItem>
                           ))}
                         </SelectGroup>
@@ -306,15 +350,43 @@ export function ItemFormDialog({
                 )}
               />
             </div>
-            {type === "SEMI" ? (
+            <FieldDescription>
+              {t("Only M and KG units accept fractional quantities; all other units must be whole numbers.")}
+            </FieldDescription>
+
+            <FieldSet data-invalid={Boolean(errors.capabilities?.root)}>
+              <FieldLegend>{t("Item capabilities")}</FieldLegend>
               <FieldDescription>
-                {t("Semi-finished items are stocked and can also be used as components in another product's BOM.")}
+                {t("Capabilities control which inventory and production operations accept this item.")}
               </FieldDescription>
-            ) : (
-              <FieldDescription>
-                {t("Only M and KG units accept fractional quantities; all other units must be whole numbers.")}
-              </FieldDescription>
-            )}
+              <FieldGroup className="grid gap-3 sm:grid-cols-2">
+                {capabilityFields.map(({ key, label }) => (
+                  <Controller
+                    key={key}
+                    control={form.control}
+                    name={`capabilities.${key}`}
+                    render={({ field, fieldState }) => (
+                      <Field orientation="horizontal" data-invalid={fieldState.invalid}>
+                        <Switch
+                          id={`item-capability-${key}`}
+                          name={field.name}
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          onBlur={field.onBlur}
+                          aria-invalid={fieldState.invalid}
+                        />
+                        <FieldLabel htmlFor={`item-capability-${key}`} className="font-normal">
+                          {t(label)}
+                        </FieldLabel>
+                      </Field>
+                    )}
+                  />
+                ))}
+              </FieldGroup>
+              {errors.capabilities?.root?.message ? (
+                <FieldError>{t(errors.capabilities.root.message)}</FieldError>
+              ) : null}
+            </FieldSet>
 
             <div className={canManagePrice ? "grid gap-4 sm:grid-cols-2" : "grid gap-4"}>
               {canManagePrice ? (

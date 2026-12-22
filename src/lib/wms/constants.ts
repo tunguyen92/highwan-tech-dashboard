@@ -1,15 +1,50 @@
-export const ITEM_TYPE = {
+export const ITEM_CATEGORY = {
   MATERIAL: "MATERIAL",
   SEMI: "SEMI",
   PRODUCT: "PRODUCT",
 } as const;
-export type ItemType = (typeof ITEM_TYPE)[keyof typeof ITEM_TYPE];
+export type ItemCategory = (typeof ITEM_CATEGORY)[keyof typeof ITEM_CATEGORY];
 
-export const ITEM_TYPE_LABEL: Record<ItemType, string> = {
+export const ITEM_CATEGORY_LABEL: Record<ItemCategory, string> = {
   MATERIAL: "Raw material",
   SEMI: "Semi-finished",
   PRODUCT: "Finished product",
 };
+
+export const ITEM_CAPABILITY = {
+  PURCHASE: "purchase",
+  SELL: "sell",
+  MANUFACTURE: "manufacture",
+  CONSUME: "consume",
+} as const;
+export type ItemCapability = (typeof ITEM_CAPABILITY)[keyof typeof ITEM_CAPABILITY];
+export type ItemCapabilities = Record<ItemCapability, boolean>;
+
+export const DEFAULT_ITEM_CAPABILITIES: Record<ItemCategory, ItemCapabilities> = {
+  MATERIAL: { purchase: true, sell: false, manufacture: false, consume: true },
+  SEMI: { purchase: false, sell: false, manufacture: true, consume: true },
+  PRODUCT: { purchase: false, sell: true, manufacture: true, consume: true },
+};
+
+export function itemCapabilities(item: {
+  category: ItemCategory;
+  capabilities?: Partial<ItemCapabilities>;
+}): ItemCapabilities {
+  const defaults = DEFAULT_ITEM_CAPABILITIES[item.category];
+  return {
+    purchase: item.capabilities?.purchase ?? defaults.purchase,
+    sell: item.capabilities?.sell ?? defaults.sell,
+    manufacture: item.capabilities?.manufacture ?? defaults.manufacture,
+    consume: item.capabilities?.consume ?? defaults.consume,
+  };
+}
+
+export function itemHasCapability(
+  item: { category: ItemCategory; capabilities?: Partial<ItemCapabilities> },
+  capability: ItemCapability,
+) {
+  return itemCapabilities(item)[capability];
+}
 
 export const SALE_PRODUCTION_LINE_NAMES = ["BIDET", "LW/BT", "LW ASSY", "FUSE ASSY", "AL"] as const;
 export type SaleProductionLine = (typeof SALE_PRODUCTION_LINE_NAMES)[number];
@@ -109,7 +144,7 @@ export const VOUCHER_TYPE = {
 export type VoucherType = (typeof VOUCHER_TYPE)[keyof typeof VOUCHER_TYPE];
 
 export const VOUCHER_TYPE_LABEL: Record<VoucherType, string> = {
-  IMPORT_MATERIAL: "Receive raw materials",
+  IMPORT_MATERIAL: "Purchase receipt",
   PRODUCTION_RETURN: "Return from production",
   PRODUCTION_RECEIPT: "Receive from production",
   IMPORT_OTHER: "Other receipt",
@@ -133,28 +168,35 @@ export const VOUCHER_STATUS_LABEL: Record<VoucherStatus, string> = {
 
 export const VOUCHER_RULES: Record<
   VoucherType,
-  { direction: "IN" | "OUT"; allowed: ItemType[]; prefix: "PN" | "PX" | "SX" }
+  { direction: "IN" | "OUT"; capability?: ItemCapability; prefix: "PN" | "PX" | "SX" }
 > = {
-  IMPORT_MATERIAL: { direction: "IN", allowed: ["MATERIAL"], prefix: "PN" },
-  PRODUCTION_RETURN: { direction: "IN", allowed: ["MATERIAL", "SEMI", "PRODUCT"], prefix: "PN" },
+  IMPORT_MATERIAL: { direction: "IN", capability: ITEM_CAPABILITY.PURCHASE, prefix: "PN" },
+  PRODUCTION_RETURN: { direction: "IN", capability: ITEM_CAPABILITY.CONSUME, prefix: "PN" },
   PRODUCTION_RECEIPT: {
     direction: "IN",
-    allowed: ["SEMI", "PRODUCT"],
+    capability: ITEM_CAPABILITY.MANUFACTURE,
     prefix: "SX",
   },
-  IMPORT_OTHER: { direction: "IN", allowed: ["MATERIAL"], prefix: "PN" },
-  EXPORT_PRODUCT: { direction: "OUT", allowed: ["PRODUCT"], prefix: "PX" },
+  IMPORT_OTHER: { direction: "IN", capability: ITEM_CAPABILITY.PURCHASE, prefix: "PN" },
+  EXPORT_PRODUCT: { direction: "OUT", capability: ITEM_CAPABILITY.SELL, prefix: "PX" },
   EXPORT_PROCESSING: {
     direction: "OUT",
-    allowed: ["MATERIAL", "SEMI", "PRODUCT"],
+    capability: ITEM_CAPABILITY.CONSUME,
     prefix: "PX",
   },
   EXPORT_OTHER: {
     direction: "OUT",
-    allowed: ["MATERIAL", "SEMI", "PRODUCT"],
     prefix: "PX",
   },
 };
+
+export function voucherAllowsItem(
+  item: { category: ItemCategory; capabilities?: Partial<ItemCapabilities> },
+  voucherType: VoucherType,
+) {
+  const capability = VOUCHER_RULES[voucherType].capability;
+  return !capability || itemHasCapability(item, capability);
+}
 
 export const ROLE = {
   ADMIN: "ADMIN", // Everything, including user management

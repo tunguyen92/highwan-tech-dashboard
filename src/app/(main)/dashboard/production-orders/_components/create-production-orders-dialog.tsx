@@ -32,12 +32,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n/provider";
 import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
-import {
-  ITEM_TYPE,
-  isQuantityValidForUnit,
-  PRODUCTION_ORDER_BATCH_LIMIT,
-  SALE_PRODUCTION_LINE_NAMES,
-} from "@/lib/wms/constants";
+import { isQuantityValidForUnit, PRODUCTION_ORDER_BATCH_LIMIT, SALE_PRODUCTION_LINE_NAMES } from "@/lib/wms/constants";
 import { formatQty } from "@/lib/wms/format";
 import type { StockShortage } from "@/lib/wms/types";
 import { checkProductionOrderStockAction, createProductionOrdersAction } from "@/server/actions/production-orders";
@@ -53,7 +48,7 @@ const schema = z.object({
   orders: z
     .array(
       z.object({
-        productId: z.string().min(1, "Select a finished or semi-finished item."),
+        productId: z.string().min(1, "Select a manufacturable item."),
         plannedQuantity: z.string().min(1, "Enter the planned quantity."),
       }),
     )
@@ -100,7 +95,7 @@ export function CreateProductionOrdersDialog({
     loading: productsLoading,
     failed: productsFailed,
   } = useItems({
-    types: [ITEM_TYPE.PRODUCT, ITEM_TYPE.SEMI],
+    capability: "manufacture",
     productionLine,
     enabled: productPickerOpen,
   });
@@ -112,7 +107,7 @@ export function CreateProductionOrdersDialog({
       const product = products.find((item) => item._id === order.productId);
       if (!product) {
         form.setError(`orders.${index}.productId`, {
-          message: "Select a finished or semi-finished item.",
+          message: "Select a manufacturable item.",
         });
         invalid = true;
         return;
@@ -214,7 +209,7 @@ export function CreateProductionOrdersDialog({
                   </FieldLegend>
                   <FieldGroup>
                     <Field data-invalid={!!rowErrors?.productId}>
-                      <FieldLabel htmlFor={`batch-product-${row.id}`}>{t("Finished / semi-finished item")}</FieldLabel>
+                      <FieldLabel htmlFor={`batch-product-${row.id}`}>{t("Item to manufacture")}</FieldLabel>
                       <ItemPicker
                         id={`batch-product-${row.id}`}
                         aria-invalid={!!rowErrors?.productId}

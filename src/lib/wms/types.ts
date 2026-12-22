@@ -1,6 +1,7 @@
 import type {
   BomStatus,
-  ItemType,
+  ItemCapabilities,
+  ItemCategory,
   ProductionOrderStatus,
   Role,
   SaleProductionLine,
@@ -17,7 +18,8 @@ export type ItemDTO = {
   spec?: string;
   productionLine?: string;
   price?: string;
-  type: ItemType;
+  category: ItemCategory;
+  capabilities: ItemCapabilities;
   unit: string;
   minStock: string;
   isStocked: boolean;
@@ -33,7 +35,7 @@ export type StockRow = {
   name: string;
   spec?: string;
   unit: string;
-  type: ItemType;
+  category: ItemCategory;
   productionLine?: string;
   onHand: string;
   wipQuantity: string;
@@ -112,7 +114,7 @@ export type BomTreeNodeDTO = {
   name: string;
   spec?: string;
   unit: string;
-  type: ItemType;
+  category: ItemCategory;
   quantity: string;
   scrapPercent: number;
   missingBom: boolean;
@@ -240,7 +242,7 @@ export type SummaryRow = {
   name: string;
   spec?: string;
   unit: string;
-  type: ItemType;
+  category: ItemCategory;
   opening: string;
   in: string;
   out: string;

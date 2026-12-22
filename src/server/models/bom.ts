@@ -6,7 +6,7 @@ export type { BomStatus };
 export { BOM_STATUS };
 
 export interface IBomComponent {
-  itemId: Types.ObjectId; // MATERIAL, SEMI, or PRODUCT
+  itemId: Types.ObjectId; // Item with the consume capability
   itemCode: string; // snapshot
   itemName: string; // snapshot
   unit: string; // snapshot, always the item's base unit
@@ -17,7 +17,7 @@ export interface IBomComponent {
 
 export interface IBom {
   _id: Types.ObjectId;
-  outputItemId: Types.ObjectId; // PRODUCT or SEMI
+  outputItemId: Types.ObjectId; // Item with the manufacture capability
   outputItemCode: string; // snapshot
   version: number; // starts from 1, incremments per outputItem
   status: BomStatus;

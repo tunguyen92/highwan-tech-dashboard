@@ -1,10 +1,12 @@
 import type { ClientSession } from "mongoose";
 
 import {
+  itemHasCapability,
   maxQuantityDecimalPlacesForUnit,
   VOUCHER_TYPE,
   type VoucherIssueReason,
   type VoucherRemarkUnit,
+  voucherAllowsItem,
 } from "@/lib/wms/constants";
 import { BOM_STATUS, Bom } from "@/server/models/bom";
 import { Item } from "@/server/models/item";
@@ -62,8 +64,8 @@ async function build(input: DraftInput, session?: ClientSession) {
     const it = byId.get(String(l.itemId));
     if (!it) throw new Error(`ITEM_NOT_FOUND:${l.itemId}`);
     if (!it.isActive) throw new Error(`ITEM_INACTIVE:${it.code}`);
-    if (!rule.allowed.includes(it.type)) {
-      throw new Error(`ITEM_TYPE_NOT_ALLOWED:${it.code}`);
+    if (!voucherAllowsItem(it, input.type)) {
+      throw new Error(`ITEM_CAPABILITY_NOT_ALLOWED:${it.code}`);
     }
     const qty = D(l.quantity);
     if (!isPositive(qty)) throw new Error(`QTY_MUST_BE_POSITIVE:${it.code}`);
@@ -107,6 +109,7 @@ async function build(input: DraftInput, session?: ClientSession) {
     const item = byId.get(String(line.itemId));
     if (!item) throw new Error(`ITEM_NOT_FOUND:${line.itemId}`);
     if (!item.isActive) throw new Error(`ITEM_INACTIVE:${item.code}`);
+    if (!itemHasCapability(item, "consume")) throw new Error(`ITEM_NOT_CONSUMABLE:${item.code}`);
     const quantity = D(line.quantity);
     if (!isPositive(quantity)) throw new Error(`QTY_MUST_BE_POSITIVE:${item.code}`);
     if (decimalsOf(quantity) > maxQuantityDecimalPlacesForUnit(item.unit)) {
@@ -177,10 +180,9 @@ export async function createFollowupDraftVoucher(sourceVoucherId: string, userId
 
   const sourceItems = await Item.find({ _id: { $in: source.lines.map((line) => line.itemId) } }).lean();
   const itemById = new Map(sourceItems.map((item) => [String(item._id), item]));
-  const targetRule = VOUCHER_RULES[targetType];
   const lines = source.lines.flatMap((line) => {
     const item = itemById.get(String(line.itemId));
-    return item && targetRule.allowed.includes(item.type)
+    return item && voucherAllowsItem(item, targetType)
       ? [{ itemId: String(line.itemId), quantity: line.quantity.toString() }]
       : [];
   });

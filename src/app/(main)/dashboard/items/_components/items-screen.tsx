@@ -23,7 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n/provider";
 import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
-import type { ItemType } from "@/lib/wms/constants";
+import type { ItemCategory } from "@/lib/wms/constants";
 import { formatPrice, formatQty } from "@/lib/wms/format";
 import type { ItemDTO } from "@/lib/wms/types";
 import { deleteItemAction, listItemsPageAction, setItemActiveAction } from "@/server/actions/items";
@@ -31,14 +31,14 @@ import { deleteItemAction, listItemsPageAction, setItemActiveAction } from "@/se
 import { ConfirmDialog } from "../../_components/wms/confirm-dialogs";
 import { PageCard, tableClass } from "../../_components/wms/page-card";
 import { SearchBox } from "../../_components/wms/search-box";
-import { ItemTypeBadge } from "../../_components/wms/status-badges";
+import { ItemCategoryBadge } from "../../_components/wms/status-badges";
 import { EmptyRow, LoadingRows } from "../../_components/wms/table-states";
 import { useCachedLoad } from "../../_components/wms/use-cached-load";
 import { useCan } from "../../_components/wms/user-context";
 import { ItemFormDialog } from "./item-form-dialog";
 import { WhereUsedDialog } from "./where-used-dialog";
 
-type TypeFilter = "ALL" | ItemType;
+type CategoryFilter = "ALL" | ItemCategory;
 type ItemListResult = { rows: ItemDTO[]; total: number; page: number; pageSize: number };
 
 export function ItemsScreen() {
@@ -49,7 +49,7 @@ export function ItemsScreen() {
   const canReadPrice = useCan("item:price:read");
   const columnCount = canReadPrice ? 10 : 9;
   const [q, setQ] = useState("");
-  const [type, setType] = useState<TypeFilter>("ALL");
+  const [category, setCategory] = useState<CategoryFilter>("ALL");
   const [includeInactive, setIncludeInactive] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -64,14 +64,14 @@ export function ItemsScreen() {
     () =>
       unwrapAs<ItemListResult>(
         listItemsPageAction({
-          type: type === "ALL" ? undefined : type,
+          category: category === "ALL" ? undefined : category,
           q: q || undefined,
           includeInactive,
           page,
           pageSize,
         }),
       ),
-    [type, includeInactive, q, page, pageSize],
+    [category, includeInactive, q, page, pageSize],
   );
 
   const rows = data?.rows ?? [];
@@ -90,7 +90,7 @@ export function ItemsScreen() {
       <PageCard
         title={t("Item catalog")}
         description={t(
-          "Raw materials, semi-finished and finished products. Semi-finished items can be stocked and used in BOMs.",
+          "Classify items and configure whether each one can be purchased, sold, manufactured or consumed.",
         )}
         actions={
           <>
@@ -113,9 +113,9 @@ export function ItemsScreen() {
       >
         <div className="flex flex-wrap items-center justify-between gap-3 px-4">
           <Tabs
-            value={type}
+            value={category}
             onValueChange={(value) => {
-              setType(value as TypeFilter);
+              setCategory(value as CategoryFilter);
               setPage(1);
             }}
           >
@@ -148,7 +148,7 @@ export function ItemsScreen() {
               <TableHead>{t("Name")}</TableHead>
               <TableHead>{t("Spec")}</TableHead>
               <TableHead>{t("Production line")}</TableHead>
-              <TableHead>{t("Type")}</TableHead>
+              <TableHead>{t("Category")}</TableHead>
               <TableHead>{t("UoM")}</TableHead>
               {canReadPrice ? <TableHead className="text-right">{t("Price (VND)")}</TableHead> : null}
               <TableHead className="text-right">{t("Minimum stock")}</TableHead>
@@ -172,7 +172,7 @@ export function ItemsScreen() {
                   <TableCell>{item.spec || "-"}</TableCell>
                   <TableCell>{item.productionLine || "-"}</TableCell>
                   <TableCell>
-                    <ItemTypeBadge type={item.type} />
+                    <ItemCategoryBadge category={item.category} />
                   </TableCell>
                   <TableCell>{item.unit}</TableCell>
                   {canReadPrice ? (

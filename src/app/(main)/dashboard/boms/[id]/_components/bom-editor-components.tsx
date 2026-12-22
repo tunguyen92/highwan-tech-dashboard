@@ -105,7 +105,7 @@ export function BomEditorComponents({
                       items={items}
                       value={line.itemId}
                       placeholder={placeholder}
-                      allowedTypes={["MATERIAL", "SEMI", "PRODUCT"]}
+                      capability="consume"
                       excludeIds={[
                         outputItemId,
                         ...components

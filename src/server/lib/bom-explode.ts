@@ -1,9 +1,9 @@
 import Decimal from "decimal.js";
 import type { ClientSession, Types } from "mongoose";
 
-import { maxQuantityDecimalPlacesForUnit } from "@/lib/wms/constants";
+import { itemHasCapability, maxQuantityDecimalPlacesForUnit } from "@/lib/wms/constants";
 import { BOM_STATUS, Bom } from "@/server/models/bom";
-import { type IItem, ITEM_TYPE, Item } from "@/server/models/item";
+import { type IItem, ITEM_CATEGORY, Item } from "@/server/models/item";
 
 export type Need = { norm: Decimal; allowed: Decimal };
 export type ExplodeOptions = {
@@ -71,7 +71,7 @@ export async function explodeBom(
 
       const q = mult.mul(line.quantity.toString());
       // Explicit scrap compounds through the levels; the default tolerance applies once, on the material line only
-      const isNested = item.type !== ITEM_TYPE.MATERIAL;
+      const isNested = itemHasCapability(item, "manufacture");
       const tol = line.scrapPercent > 0 ? line.scrapPercent : isNested ? 0 : defaultTolerancePercent;
       const am = allowedMult.mul(1 + tol / 100);
 
@@ -99,7 +99,7 @@ export async function explodeBom(
 /** Returns the fully exploded raw-material requirement for a finished-product quantity. */
 export async function calculateBomRequirements(productId: string, quantity: string | number) {
   const product = await Item.findById(productId).lean();
-  if (!product || product.type === ITEM_TYPE.MATERIAL) throw new Error("PRODUCT_NOT_FOUND");
+  if (!product || !itemHasCapability(product, "manufacture")) throw new Error("PRODUCT_NOT_FOUND");
   const requestedQuantity = new Decimal(quantity);
   if (requestedQuantity.decimalPlaces() > maxQuantityDecimalPlacesForUnit(product.unit)) {
     throw new Error("QTY_TOO_MANY_DECIMALS");
@@ -133,7 +133,7 @@ export type BomTreeNode = {
   name: string;
   spec?: string;
   unit: string;
-  type: string;
+  category: string;
   quantity: string; // per ONE unit of the parent
   scrapPercent: number;
   /** SEMI item that has no ACTIVE BOM yet: the tree cannot go deeper */
@@ -166,13 +166,13 @@ export async function getBomTree(bomId: string) {
         name: it?.name ?? l.itemName,
         spec: it?.spec,
         unit: it?.unit ?? l.unit,
-        type: it?.type ?? ITEM_TYPE.MATERIAL,
+        category: it?.category ?? ITEM_CATEGORY.MATERIAL,
         quantity: l.quantity.toString(),
         scrapPercent: l.scrapPercent,
         missingBom: false,
         children: [],
       };
-      if (it && it.type !== ITEM_TYPE.MATERIAL) {
+      if (it && itemHasCapability(it, "manufacture")) {
         if (path.includes(id)) throw new Error("BOM_CIRCULAR_REFERENCE");
         const child = await Bom.findOne({ outputItemId: id, status: BOM_STATUS.ACTIVE }).lean();
         if (child) node.children = await expand(child.components, [...path, id]);

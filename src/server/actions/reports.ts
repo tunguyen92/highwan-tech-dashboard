@@ -44,7 +44,7 @@ export async function stockSummaryAction(input: unknown) {
   return run("report:read", async () => {
     const d = stockSummarySchema.parse(input);
     const r = range(d.from, d.to);
-    return getStockSummary(r.from, r.to, d.type);
+    return getStockSummary(r.from, r.to, d.category);
   });
 }
 

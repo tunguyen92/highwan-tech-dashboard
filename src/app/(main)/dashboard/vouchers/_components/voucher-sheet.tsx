@@ -29,6 +29,7 @@ import {
   type VoucherIssueReason,
   type VoucherRemarkUnit,
   type VoucherType,
+  voucherAllowsItem,
 } from "@/lib/wms/constants";
 import { formatDateTime, todayYmd, toYmd, ymdToDate } from "@/lib/wms/format";
 import type { VoucherDTO } from "@/lib/wms/types";
@@ -145,7 +146,6 @@ export function VoucherSheet({
 
   const status = loaded?.status ?? "DRAFT";
   const editable = status === "DRAFT" && canWrite;
-  const rule = VOUCHER_RULES[type];
   const productionLine =
     direction === "OUT" && type === "EXPORT_PRODUCT" ? saleProductionLineFromVoucherNo(documentNumber) : null;
   const itemById = new Map(items.map((item) => [item._id, item]));
@@ -153,7 +153,7 @@ export function VoucherSheet({
   const pickerItems = items.filter(
     (item) =>
       item.isStocked &&
-      rule.allowed.includes(item.type) &&
+      voucherAllowsItem(item, type) &&
       (!productionLine ||
         selectedItemIds.has(item._id) ||
         itemMatchesProductionLine(item.productionLine, productionLine)),
@@ -189,11 +189,12 @@ export function VoucherSheet({
   }
 
   function changeType(next: VoucherType) {
-    const nextRule = VOUCHER_RULES[next];
     const currentLines = form.getValues("lines");
-    const kept = currentLines.filter(
-      (line) => !line.itemId || nextRule.allowed.includes(itemById.get(line.itemId)?.type ?? "MATERIAL"),
-    );
+    const kept = currentLines.filter((line) => {
+      if (!line.itemId) return true;
+      const item = itemById.get(line.itemId);
+      return Boolean(item && voucherAllowsItem(item, next));
+    });
     if (kept.length !== currentLines.length) {
       toast.info(t("Lines that do not fit the new voucher type were removed."));
       replace(kept);

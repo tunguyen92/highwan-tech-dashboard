@@ -1,8 +1,8 @@
 import mongoose, { type ClientSession, Types } from "mongoose";
 
-import { BOM_STATUS, type BomStatus } from "@/lib/wms/constants";
+import { BOM_STATUS, type BomStatus, itemHasCapability } from "@/lib/wms/constants";
 import { Bom } from "@/server/models/bom";
-import { ITEM_TYPE, Item } from "@/server/models/item";
+import { Item } from "@/server/models/item";
 
 type BomPageFilter = {
   outputItemId?: string;
@@ -83,15 +83,16 @@ export async function assertNoCycle(
   }
 }
 
-/** Validates item types used in a BOM */
-async function assertItemTypes(bom: InstanceType<typeof Bom>, session: ClientSession) {
+/** Validates item capabilities used in a BOM */
+async function assertItemCapabilities(bom: InstanceType<typeof Bom>, session: ClientSession) {
   const out = await Item.findById(bom.outputItemId).session(session);
-  if (!out || out.type === ITEM_TYPE.MATERIAL) throw new Error("BOM_OUTPUT_MUST_BE_PRODUCT_OR_SEMI");
+  if (!out || !itemHasCapability(out, "manufacture")) throw new Error("BOM_OUTPUT_MUST_BE_MANUFACTURABLE");
 
   const items = await Item.find({ _id: { $in: bom.components.map((l) => l.itemId) } }).session(session);
   if (items.length !== bom.components.length) throw new Error("BOM_LINE_ITEM_NOT_FOUND");
   for (const it of items) {
     if (!it.isActive) throw new Error(`BOM_ITEM_INACTIVE:${it.code}`);
+    if (!itemHasCapability(it, "consume")) throw new Error(`BOM_ITEM_NOT_CONSUMABLE:${it.code}`);
   }
 }
 
@@ -104,7 +105,7 @@ export async function activateBom(bomId: string, userId: string) {
       if (!bom) throw new Error("BOM_NOT_FOUND");
       if (bom.status !== BOM_STATUS.DRAFT) throw new Error("BOM_ONLY_DRAFT_CAN_BE_ACTIVATED");
 
-      await assertItemTypes(bom, session);
+      await assertItemCapabilities(bom, session);
       await assertNoCycle(
         bom.outputItemId,
         bom.components.map((l) => l.itemId),

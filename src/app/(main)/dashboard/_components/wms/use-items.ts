@@ -3,38 +3,47 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { unwrapAs } from "@/lib/wms/action-client";
-import type { ItemType } from "@/lib/wms/constants";
+import type { ItemCapability, ItemCategory } from "@/lib/wms/constants";
 import type { ItemDTO } from "@/lib/wms/types";
 import { listItemsAction } from "@/server/actions/items";
 
 import { useWmsUser } from "./user-context";
 
 type ItemFilters = {
-  type?: ItemType;
-  types?: ItemType[];
+  category?: ItemCategory;
+  categories?: ItemCategory[];
+  capability?: ItemCapability;
   productionLine?: string;
   includeInactive?: boolean;
   enabled?: boolean;
 };
 
-/** Loads item options with optional type and production-line filters. */
-export function useItems({ type, types, productionLine, includeInactive = false, enabled = true }: ItemFilters = {}) {
+/** Loads item options with optional category, capability and production-line filters. */
+export function useItems({
+  category,
+  categories,
+  capability,
+  productionLine,
+  includeInactive = false,
+  enabled = true,
+}: ItemFilters = {}) {
   const user = useWmsUser();
-  const queryTypes = types ? [...types].sort() : undefined;
+  const queryCategories = categories ? [...categories].sort() : undefined;
   const query = useQuery({
     queryKey: [
       "wms",
       user.id,
       user.role,
       "items",
-      type ?? null,
-      queryTypes ?? null,
+      category ?? null,
+      queryCategories ?? null,
+      capability ?? null,
       productionLine ?? null,
       includeInactive,
     ],
     queryFn: async () => {
       const items = await unwrapAs<ItemDTO[]>(
-        listItemsAction({ type, types: queryTypes, productionLine, includeInactive }),
+        listItemsAction({ category, categories: queryCategories, capability, productionLine, includeInactive }),
       );
       if (items === null) throw new Error("Failed to load items.");
       return items;

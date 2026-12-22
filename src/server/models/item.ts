@@ -1,9 +1,9 @@
 import { type Model, model, models, Schema, Types } from "mongoose";
 
-import { ITEM_TYPE, type ItemType } from "@/lib/wms/constants";
+import { ITEM_CATEGORY, type ItemCapabilities, type ItemCategory } from "@/lib/wms/constants";
 
-export type { ItemType };
-export { ITEM_TYPE };
+export type { ItemCategory };
+export { ITEM_CATEGORY };
 
 export interface IItem {
   _id: Types.ObjectId;
@@ -12,7 +12,8 @@ export interface IItem {
   spec?: string;
   productionLine?: string;
   price?: Types.Decimal128;
-  type: ItemType;
+  category: ItemCategory;
+  capabilities?: ItemCapabilities;
   unit: string; // The Only base unit, used by BOM, vouchers and inventory
   minStock: Types.Decimal128; // Minimum stock level (low-stock alert)
   isStocked: boolean; // Derived, never set manually
@@ -24,6 +25,16 @@ export interface IItem {
   updatedAt: Date;
 }
 
+const ItemCapabilitiesSchema = new Schema<ItemCapabilities>(
+  {
+    purchase: { type: Boolean, required: true },
+    sell: { type: Boolean, required: true },
+    manufacture: { type: Boolean, required: true },
+    consume: { type: Boolean, required: true },
+  },
+  { _id: false },
+);
+
 const ItemSchema = new Schema<IItem>(
   {
     code: { type: String, required: true, trim: true, uppercase: true },
@@ -31,7 +42,8 @@ const ItemSchema = new Schema<IItem>(
     spec: { type: String, trim: true, maxlength: 100 },
     productionLine: { type: String, trim: true, maxlength: 100 },
     price: { type: Schema.Types.Decimal128 },
-    type: { type: String, enum: Object.values(ITEM_TYPE), required: true },
+    category: { type: String, enum: Object.values(ITEM_CATEGORY), required: true },
+    capabilities: { type: ItemCapabilitiesSchema },
     unit: { type: String, required: true, trim: true },
     minStock: { type: Schema.Types.Decimal128, default: () => Types.Decimal128.fromString("0") },
     isStocked: { type: Boolean, default: true },
@@ -49,7 +61,7 @@ ItemSchema.pre("validate", function () {
 
 // Once stock transactions exist, unit / type must not change (enforce in the service layer)
 ItemSchema.index({ code: 1 }, { unique: true });
-ItemSchema.index({ type: 1, isActive: 1 });
+ItemSchema.index({ category: 1, isActive: 1 });
 ItemSchema.index({ name: "text", code: "text" });
 
 export const Item: Model<IItem> = models.Item || model<IItem>("Item", ItemSchema);

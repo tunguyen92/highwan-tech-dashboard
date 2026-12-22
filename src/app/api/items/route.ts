@@ -13,7 +13,8 @@ export async function GET(request: NextRequest) {
   }
 
   const parsed = itemPageFilterSchema.safeParse({
-    type: params.get("type") ?? undefined,
+    category: params.get("category") ?? undefined,
+    capability: params.get("capability") ?? undefined,
     q: params.get("q") ?? undefined,
     includeInactive: includeInactiveParam === null || includeInactiveParam === "true",
     page: params.get("page") ?? undefined,

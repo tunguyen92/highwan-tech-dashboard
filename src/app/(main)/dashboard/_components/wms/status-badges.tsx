@@ -5,8 +5,8 @@ import { useT } from "@/lib/i18n/provider";
 import {
   BOM_STATUS_LABEL,
   type BomStatus,
-  ITEM_TYPE_LABEL,
-  type ItemType,
+  ITEM_CATEGORY_LABEL,
+  type ItemCategory,
   PRODUCTION_ORDER_STATUS_LABEL,
   type ProductionOrderStatus,
   VOUCHER_STATUS_LABEL,
@@ -16,7 +16,7 @@ import type { ReconStatus } from "@/lib/wms/types";
 
 export const successBadgeClassName = "border-status-success-border bg-status-success text-status-success-foreground";
 const amberBadgeClassName = "border-status-warning-border bg-status-warning text-status-warning-foreground";
-const itemTypeBadgeClassName: Record<ItemType, string> = {
+const itemCategoryBadgeClassName: Record<ItemCategory, string> = {
   MATERIAL: "border-status-info-border bg-status-info text-status-info-foreground",
   SEMI: amberBadgeClassName,
   PRODUCT: successBadgeClassName,
@@ -45,11 +45,11 @@ export function BomStatusBadge({ status }: { status: BomStatus }) {
   return <Badge variant={status === "DRAFT" ? "secondary" : "outline"}>{t(BOM_STATUS_LABEL[status])}</Badge>;
 }
 
-export function ItemTypeBadge({ type }: { type: ItemType }) {
+export function ItemCategoryBadge({ category }: { category: ItemCategory }) {
   const t = useT();
   return (
-    <Badge variant="outline" className={itemTypeBadgeClassName[type]}>
-      {t(ITEM_TYPE_LABEL[type])}
+    <Badge variant="outline" className={itemCategoryBadgeClassName[category]}>
+      {t(ITEM_CATEGORY_LABEL[category])}
     </Badge>
   );
 }

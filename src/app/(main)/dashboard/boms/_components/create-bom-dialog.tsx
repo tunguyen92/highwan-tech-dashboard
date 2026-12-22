@@ -29,12 +29,12 @@ import { useItems } from "../../_components/wms/use-items";
 const createBomFormSchema = z.object({ itemId: z.string().min(1, "Select an item.") });
 type CreateBomFormValues = z.infer<typeof createBomFormSchema>;
 
-/** Starts an empty draft BOM for a finished product or a semi-finished item, then opens the editor */
+/** Starts an empty draft BOM for a manufacturable item, then opens the editor */
 export function CreateBomDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useT();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { items, loading: itemsLoading } = useItems({ types: ["PRODUCT", "SEMI"] });
+  const { items, loading: itemsLoading } = useItems({ capability: "manufacture" });
   const form = useForm<CreateBomFormValues>({
     resolver: zodResolver(createBomFormSchema),
     mode: "onChange",
@@ -58,7 +58,7 @@ export function CreateBomDialog({ open, onOpenChange }: { open: boolean; onOpenC
           <DialogTitle>{t("Create BOM")}</DialogTitle>
           <DialogDescription>
             {t(
-              'Choose the finished or semi-finished item that needs a BOM. If the code already has an active BOM, open it and choose "Create new version".',
+              'Choose an item enabled for manufacturing that needs a BOM. If the code already has an active BOM, open it and choose "Create new version".',
             )}
           </DialogDescription>
         </DialogHeader>
@@ -68,11 +68,11 @@ export function CreateBomDialog({ open, onOpenChange }: { open: boolean; onOpenC
             name="itemId"
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel>{t("Finished / semi-finished item")}</FieldLabel>
+                <FieldLabel>{t("Item to manufacture")}</FieldLabel>
                 <ItemPicker
                   items={items}
                   value={field.value || null}
-                  allowedTypes={["PRODUCT", "SEMI"]}
+                  capability="manufacture"
                   disabled={isSubmitting || itemsLoading}
                   onChange={(item) => field.onChange(item._id)}
                 />

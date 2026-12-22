@@ -1,6 +1,14 @@
 import type { Types } from "mongoose";
 
-import { type ItemType, maxQuantityDecimalPlacesForUnit, productionLineValues } from "@/lib/wms/constants";
+import {
+  DEFAULT_ITEM_CAPABILITIES,
+  type ItemCapabilities,
+  type ItemCapability,
+  type ItemCategory,
+  itemCapabilities,
+  maxQuantityDecimalPlacesForUnit,
+  productionLineValues,
+} from "@/lib/wms/constants";
 import { Bom } from "@/server/models/bom";
 import { Inventory } from "@/server/models/inventory";
 import { Item } from "@/server/models/item";
@@ -11,13 +19,24 @@ import { Voucher } from "@/server/models/voucher";
 import { D, decimalsOf } from "./decimal";
 
 // Changing any of these after the item has been used would corrupt history or snapshots
-const LOCKED_WHEN_REFERENCED = ["code", "type", "unit"] as const;
+const LOCKED_WHEN_REFERENCED = ["code", "category", "unit"] as const;
 
 const escapeRegex = (s: string) => s.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
-const asStocked = <T extends { isStocked: boolean }>(item: T) => ({
+const normalizeItem = <
+  T extends {
+    category: ItemCategory;
+    capabilities?: Partial<ItemCapabilities>;
+    isStocked: boolean;
+  },
+>(
+  item: T,
+) => ({
   ...item,
   isStocked: true,
+  capabilities: itemCapabilities(item),
 });
+
+export const withItemCapabilities = normalizeItem;
 
 /** True when the item appears in any voucher, ledger entry or BOM */
 export async function isItemReferenced(itemId: string | Types.ObjectId) {
@@ -41,8 +60,9 @@ export async function isItemReferenced(itemId: string | Types.ObjectId) {
 }
 
 type ItemListFilter = {
-  type?: ItemType;
-  types?: ItemType[];
+  category?: ItemCategory;
+  categories?: ItemCategory[];
+  capability?: ItemCapability;
   productionLine?: string;
   q?: string;
   includeInactive: boolean;
@@ -50,8 +70,11 @@ type ItemListFilter = {
 
 function buildItemFilter(f: ItemListFilter) {
   const filter: any = {};
-  if (f.type) filter.type = f.type;
-  else if (f.types) filter.type = { $in: f.types };
+  if (f.category) filter.category = f.category;
+  else if (f.categories) filter.category = { $in: f.categories };
+  if (f.capability) {
+    filter.$and = [...(filter.$and ?? []), itemCapabilityQuery(f.capability)];
+  }
   if (f.productionLine) filter.productionLine = { $in: productionLineValues(f.productionLine) };
   if (!f.includeInactive) filter.isActive = true;
   if (f.q) {
@@ -61,10 +84,22 @@ function buildItemFilter(f: ItemListFilter) {
   return filter;
 }
 
+export function itemCapabilityQuery(capability: ItemCapability) {
+  const legacyCategories = (Object.keys(DEFAULT_ITEM_CAPABILITIES) as ItemCategory[]).filter(
+    (category) => DEFAULT_ITEM_CAPABILITIES[category][capability],
+  );
+  return {
+    $or: [
+      { [`capabilities.${capability}`]: true },
+      { [`capabilities.${capability}`]: { $exists: false }, category: { $in: legacyCategories } },
+    ],
+  };
+}
+
 export async function listItems(f: ItemListFilter) {
   const filter = buildItemFilter(f);
   const items = await Item.find(filter).sort({ code: 1 }).limit(1000).lean();
-  return items.map(asStocked);
+  return items.map(normalizeItem);
 }
 
 export async function listItemsPage(f: ItemListFilter & { page: number; pageSize: number }) {
@@ -78,7 +113,7 @@ export async function listItemsPage(f: ItemListFilter & { page: number; pageSize
     Item.countDocuments(filter),
   ]);
   return {
-    rows: rows.map(asStocked),
+    rows: rows.map(normalizeItem),
     total,
     page: f.page,
     pageSize: f.pageSize,
@@ -92,6 +127,7 @@ export async function createItem(input: any) {
   }
   return Item.create({
     ...input,
+    capabilities: itemCapabilities(input),
     minStock,
     price: input.price === undefined ? undefined : D(input.price),
   });
@@ -114,9 +150,12 @@ export async function updateItem(itemId: string, patch: Record<string, any>) {
 
   if (patch.minStock !== undefined) patch.minStock = D(patch.minStock);
   if (patch.price !== undefined) patch.price = D(patch.price);
+  if (patch.category !== undefined && patch.capabilities === undefined) {
+    patch.capabilities = itemCapabilities({ category: patch.category as ItemCategory });
+  }
   item.set(patch);
   await item.save();
-  return item.toObject();
+  return normalizeItem(item.toObject());
 }
 
 export async function setItemActive(itemId: string, isActive: boolean) {

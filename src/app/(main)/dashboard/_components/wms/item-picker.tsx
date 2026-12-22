@@ -8,15 +8,17 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/lib/i18n/provider";
-import { ITEM_TYPE_LABEL, type ItemType } from "@/lib/wms/constants";
+import { ITEM_CATEGORY_LABEL, type ItemCapability, type ItemCategory, itemHasCapability } from "@/lib/wms/constants";
 import type { ItemDTO } from "@/lib/wms/types";
 
 type ItemPickerProps = Pick<ComponentProps<"button">, "id" | "aria-invalid" | "aria-describedby"> & {
   items: ItemDTO[];
   value: string | null;
   onChange: (item: ItemDTO) => void;
-  /** Restrict the choices to these item types */
-  allowedTypes?: ItemType[];
+  /** Restrict the choices to these item categories */
+  allowedCategories?: ItemCategory[];
+  /** Restrict the choices to items supporting this operation */
+  capability?: ItemCapability;
   /** Hide these item ids (e.g. the BOM's own output item) */
   excludeIds?: string[];
   placeholder?: string;
@@ -31,7 +33,8 @@ export function ItemPicker({
   items,
   value,
   onChange,
-  allowedTypes,
+  allowedCategories,
+  capability,
   excludeIds,
   placeholder,
   disabled,
@@ -46,7 +49,10 @@ export function ItemPicker({
   const t = useT();
   const [open, setOpen] = useState(false);
   const options = items.filter(
-    (item) => (!allowedTypes || allowedTypes.includes(item.type)) && !excludeIds?.includes(item._id),
+    (item) =>
+      (!allowedCategories || allowedCategories.includes(item.category)) &&
+      (!capability || itemHasCapability(item, capability)) &&
+      !excludeIds?.includes(item._id),
   );
   const selected = items.find((item) => item._id === value);
 
@@ -111,7 +117,7 @@ export function ItemPicker({
                     <span className="truncate font-medium">{item.code}</span>
                     <span className="text-muted-foreground truncate text-xs">
                       {item.name}
-                      {item.spec ? ` · ${item.spec}` : ""} · {item.unit} · {t(ITEM_TYPE_LABEL[item.type])}
+                      {item.spec ? ` · ${item.spec}` : ""} · {item.unit} · {t(ITEM_CATEGORY_LABEL[item.category])}
                     </span>
                   </div>
                 </CommandItem>

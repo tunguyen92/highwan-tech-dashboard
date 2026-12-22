@@ -22,10 +22,12 @@ import { useT } from "@/lib/i18n/provider";
 import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
 import {
   isQuantityValidForUnit,
+  itemHasCapability,
   VOUCHER_RULES,
   VOUCHER_TYPE,
   VOUCHER_TYPE_LABEL,
   type VoucherType,
+  voucherAllowsItem,
 } from "@/lib/wms/constants";
 import { formatDateTime, formatQty, todayYmd, toYmd, ymdToDate } from "@/lib/wms/format";
 import type { VoucherDTO } from "@/lib/wms/types";
@@ -88,8 +90,7 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
   const date = useWatch({ control: form.control, name: "date" });
   const lines = useWatch({ control: form.control, name: "lines" }) ?? [];
   const busy = form.formState.isSubmitting;
-  const rule = VOUCHER_RULES[type];
-  const availableItems = items.filter((item) => item.isStocked && rule.allowed.includes(item.type));
+  const availableItems = items.filter((item) => item.isStocked && voucherAllowsItem(item, type));
   const itemById = new Map(items.map((item) => [item._id, item]));
   const listUrl = "/dashboard/vouchers/import";
 
@@ -119,16 +120,19 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
 
   const status = loaded?.direction === "IN" ? loaded.status : "DRAFT";
   const editable = canWrite && status === "DRAFT" && (!currentId || loaded?.direction === "IN");
-  const hasFinishedProducts =
-    loaded?.type === "PRODUCTION_RECEIPT" && loaded.lines.some((line) => itemById.get(line.itemId)?.type === "PRODUCT");
+  const hasSaleableItems =
+    loaded?.type === "PRODUCTION_RECEIPT" &&
+    loaded.lines.some((line) => {
+      const item = itemById.get(line.itemId);
+      return item ? itemHasCapability(item, "sell") : false;
+    });
 
   function changeType(next: VoucherType) {
-    const nextRule = VOUCHER_RULES[next];
     const currentLines = form.getValues("lines");
     const nextLines = currentLines.filter((line) => {
       if (!line.itemId) return true;
       const item = itemById.get(line.itemId);
-      return Boolean(item && nextRule.allowed.includes(item.type));
+      return Boolean(item && voucherAllowsItem(item, next));
     });
     if (nextLines.length !== currentLines.length) {
       toast.info(t("Lines that do not fit the new voucher type were removed."));
@@ -313,7 +317,7 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
                 {t("Confirm")}
               </Button>
             ) : null}
-            {status === "CONFIRMED" && hasFinishedProducts && canWrite ? (
+            {status === "CONFIRMED" && hasSaleableItems && canWrite ? (
               <Button
                 type="button"
                 variant="secondary"

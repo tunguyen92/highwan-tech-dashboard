@@ -1,7 +1,8 @@
 import { Types } from "mongoose";
 
+import { itemHasCapability } from "@/lib/wms/constants";
 import { BOM_STATUS, Bom } from "@/server/models/bom";
-import { ITEM_TYPE, Item } from "@/server/models/item";
+import { Item } from "@/server/models/item";
 
 import { D, isPositive } from "./decimal";
 
@@ -11,7 +12,7 @@ type ComponentInput = { itemId: string; quantity: string | number; scrapPercent?
 async function buildComponents(outputItemId: string, components: ComponentInput[]) {
   const out = await Item.findById(outputItemId).lean();
   if (!out) throw new Error("ITEM_NOT_FOUND");
-  if (out.type === ITEM_TYPE.MATERIAL) throw new Error("BOM_OUTPUT_MUST_BE_PRODUCT_OR_SEMI");
+  if (!itemHasCapability(out, "manufacture")) throw new Error("BOM_OUTPUT_MUST_BE_MANUFACTURABLE");
 
   const ids = components.map((l) => l.itemId);
   if (new Set(ids).size !== ids.length) throw new Error("BOM_DUPLICATE_LINE");
@@ -24,6 +25,7 @@ async function buildComponents(outputItemId: string, components: ComponentInput[
     const it = byId.get(String(l.itemId));
     if (!it) throw new Error("BOM_LINE_ITEM_NOT_FOUND");
     if (!it.isActive) throw new Error(`BOM_ITEM_INACTIVE:${it.code}`);
+    if (!itemHasCapability(it, "consume")) throw new Error(`BOM_ITEM_NOT_CONSUMABLE:${it.code}`);
     const q = D(l.quantity);
     if (!isPositive(q)) throw new Error("BOM_QTY_MUST_BE_POSITIVE");
     return {

@@ -53,7 +53,7 @@ npm run wms:cleanup # xóa thật
 
 npm run dev
 
-Mở http://localhost:3000, đăng nhập bằng ADMIN_USERNAME / ADMIN_PASSWORD đã đặt, _đổi mật khẩu ngay_ ở menu người dùng → “Tài khoản và mật khẩu”.
+Mở http://localhost:3000, đăng nhập bằng ADMIN*USERNAME / ADMIN_PASSWORD đã đặt, *đổi mật khẩu ngay\_ ở menu người dùng → “Tài khoản và mật khẩu”.
 
 ## 3. Biến môi trường (.env.local)
 
@@ -90,7 +90,7 @@ Mở http://localhost:3000, đăng nhập bằng ADMIN_USERNAME / ADMIN_PASSWORD
 - Nút ngôn ngữ ở thanh trên và ở trang đăng nhập. Lựa chọn lưu trong cookie wms_locale; mặc định Tiếng Việt.
 - _Thêm hoặc sửa chữ trên giao diện:_ viết câu tiếng Việt trong t(“...”) (client: const t = useT() từ @/lib/i18n/provider; server: const t = await getServerT() từ @/lib/i18n/server). Thêm bản dịch tiếng Anh vào src/lib/i18n/en.ts với khóa là đúng câu tiếng Việt đó. Chỗ cần chèn giá trị dùng {tên}: t(“Đã điền {count} dòng”, { count }).
 - Chạy npm run wms:i18n để biết còn thiếu bản dịch nào. Lệnh này cũng bắt lỗi {placeholder} hai bản không khớp.
-- Nhãn có sẵn dưới dạng hằng số (ITEM_TYPE_LABEL, VOUCHER_STATUS_LABEL...) là khóa dịch: dùng t(ITEM_TYPE_LABEL[x]) khi hiển thị.
+- Nhãn có sẵn dưới dạng hằng số (ITEM_CATEGORY_LABEL, VOUCHER_STATUS_LABEL...) là khóa dịch: dùng t(ITEM_CATEGORY_LABEL[x]) khi hiển thị.
 - _Thêm ngôn ngữ thứ ba:_ thêm mã vào LOCALES và LOCALE_LABEL (src/lib/i18n/config.ts), thêm bảng dịch tương tự en.ts, và mở rộng translate(), format.ts (DATE_LOCALE, SEPARATORS) cho ngôn ngữ đó.
 
 ## 7. Triển khai production

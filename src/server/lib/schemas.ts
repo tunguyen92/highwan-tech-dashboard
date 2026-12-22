@@ -3,7 +3,8 @@ import { z } from "zod";
 import {
   BOM_STATUS,
   DEFAULT_RECONCILIATION_TOLERANCE_PERCENT,
-  ITEM_TYPE,
+  ITEM_CAPABILITY,
+  ITEM_CATEGORY,
   isQuantityValidForUnit,
   PRODUCTION_ORDER_BATCH_LIMIT,
   PRODUCTION_ORDER_STATUS,
@@ -66,7 +67,16 @@ const itemBaseSchema = z.object({
     .max(100)
     .regex(/^\d+(\.\d{1,2})?$/)
     .optional(),
-  type: enumOf(ITEM_TYPE),
+  category: enumOf(ITEM_CATEGORY),
+  capabilities: z
+    .object({
+      purchase: z.boolean(),
+      sell: z.boolean(),
+      manufacture: z.boolean(),
+      consume: z.boolean(),
+    })
+    .refine((capabilities) => Object.values(capabilities).some(Boolean), "Select at least one capability")
+    .optional(),
   unit: z.string().trim().min(1).max(20),
   minStock: qty.default("0"),
   excludeFromReconciliation: z.boolean().default(false),
@@ -85,8 +95,9 @@ export const itemUpdateSchema = itemBaseSchema.partial().superRefine(({ unit, mi
   }
 });
 export const itemFilterSchema = z.object({
-  type: enumOf(ITEM_TYPE).optional(),
-  types: z.array(enumOf(ITEM_TYPE)).min(1).optional(),
+  category: enumOf(ITEM_CATEGORY).optional(),
+  categories: z.array(enumOf(ITEM_CATEGORY)).min(1).optional(),
+  capability: enumOf(ITEM_CAPABILITY).optional(),
   productionLine: z.string().trim().min(1).max(100).optional(),
   q: z.string().trim().max(100).optional(),
   includeInactive: z.boolean().default(false),
@@ -198,7 +209,7 @@ export const bomPageFilterSchema = bomFilterSchema.extend({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export const stockSummarySchema = z.object({ from: ymd, to: ymd, type: enumOf(ITEM_TYPE).optional() });
+export const stockSummarySchema = z.object({ from: ymd, to: ymd, category: enumOf(ITEM_CATEGORY).optional() });
 const reportDateRangeSchema = z.object({
   from: z.iso.date(),
   to: z.iso.date(),
@@ -216,7 +227,7 @@ export const reconciliationSchema = z.object({
   onlyAbnormal: z.boolean().default(false),
 });
 export const currentStockSchema = z.object({
-  type: enumOf(ITEM_TYPE).optional(),
+  category: enumOf(ITEM_CATEGORY).optional(),
   lowOnly: z.boolean().default(false),
   q: z.string().trim().max(100).optional(),
 });
