@@ -164,8 +164,10 @@ export function BomEditor({ bomId }: { bomId: string }) {
       const filled = values.filter((component): component is BomEditorComponent & { itemId: string } =>
         Boolean(component.itemId),
       );
-      if (filled.some((line) => !isQuantityValid(line.quantity) || !/[1-9]/.test(line.quantity))) {
-        toast.error(t("Every component needs a valid decimal quantity greater than 0."));
+      const invalidLines = filled.filter((line) => !isQuantityValid(line.quantity) || !/[1-9]/.test(line.quantity));
+      if (invalidLines.length > 0) {
+        const itemCodes = invalidLines.map((line) => line.itemCode || t("Unknown component"));
+        toast.error(`${t("Every component needs a valid decimal quantity greater than 0.")} (${itemCodes.join(", ")})`);
         return;
       }
 

@@ -66,8 +66,10 @@ BomSchema.pre("validate", function () {
   if (new Set(ids).size !== ids.length) throw new Error("BOM_DUPLICATE_LINE");
   if (ids.includes(String(this.outputItemId))) throw new Error("BOM_SELF_REFERENCE");
   if (this.status !== BOM_STATUS.DRAFT && this.components.length === 0) throw new Error("BOM_EMPTY");
-  for (const l of this.components) {
-    if (parseFloat(l.quantity.toString()) <= 0) throw new Error("BOM_QTY_MUST_BE_POSITIVE");
+  if (this.status !== BOM_STATUS.DRAFT) {
+    for (const l of this.components) {
+      if (parseFloat(l.quantity.toString()) <= 0) throw new Error("BOM_QTY_MUST_BE_POSITIVE");
+    }
   }
 });
 

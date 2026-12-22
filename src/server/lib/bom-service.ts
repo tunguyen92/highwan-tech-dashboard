@@ -4,6 +4,8 @@ import { BOM_STATUS, type BomStatus, itemHasCapability } from "@/lib/wms/constan
 import { Bom } from "@/server/models/bom";
 import { Item } from "@/server/models/item";
 
+import { isPositive } from "./decimal";
+
 type BomPageFilter = {
   outputItemId?: string;
   status?: BomStatus;
@@ -90,9 +92,13 @@ async function assertItemCapabilities(bom: InstanceType<typeof Bom>, session: Cl
 
   const items = await Item.find({ _id: { $in: bom.components.map((l) => l.itemId) } }).session(session);
   if (items.length !== bom.components.length) throw new Error("BOM_LINE_ITEM_NOT_FOUND");
-  for (const it of items) {
+  const itemById = new Map(items.map((item) => [String(item._id), item]));
+  for (const line of bom.components) {
+    const it = itemById.get(String(line.itemId));
+    if (!it) throw new Error("BOM_LINE_ITEM_NOT_FOUND");
     if (!it.isActive) throw new Error(`BOM_ITEM_INACTIVE:${it.code}`);
     if (!itemHasCapability(it, "consume")) throw new Error(`BOM_ITEM_NOT_CONSUMABLE:${it.code}`);
+    if (!isPositive(line.quantity)) throw new Error(`BOM_QTY_MUST_BE_POSITIVE:${it.code}`);
   }
 }
 

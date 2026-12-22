@@ -1,6 +1,6 @@
 import type * as React from "react";
 
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 
 const defaultStates = ["default", "hover", "focus", "active", "disabled"] as const;
 

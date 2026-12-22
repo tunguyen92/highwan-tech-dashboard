@@ -27,7 +27,7 @@ async function buildComponents(outputItemId: string, components: ComponentInput[
     if (!it.isActive) throw new Error(`BOM_ITEM_INACTIVE:${it.code}`);
     if (!itemHasCapability(it, "consume")) throw new Error(`BOM_ITEM_NOT_CONSUMABLE:${it.code}`);
     const q = D(l.quantity);
-    if (!isPositive(q)) throw new Error("BOM_QTY_MUST_BE_POSITIVE");
+    if (!isPositive(q)) throw new Error(`BOM_QTY_MUST_BE_POSITIVE:${it.code}`);
     return {
       itemId: it._id,
       itemCode: it.code,
@@ -81,17 +81,28 @@ export async function deleteBomDraft(bomId: string) {
 export async function cloneBomAsDraft(bomId: string, userId: string) {
   const src = await Bom.findById(bomId).lean();
   if (!src) throw new Error("BOM_NOT_FOUND");
-  return createBomDraft(
-    String(src.outputItemId),
-    src.components.map((l) => ({
-      itemId: String(l.itemId),
-      quantity: l.quantity.toString(),
-      scrapPercent: l.scrapPercent,
-      note: l.note,
+  if (await Bom.exists({ outputItemId: src.outputItemId, status: BOM_STATUS.DRAFT })) {
+    throw new Error("BOM_DRAFT_EXISTS");
+  }
+
+  const last = await Bom.findOne({ outputItemId: src.outputItemId }).sort({ version: -1 }).select("version").lean();
+  return Bom.create({
+    outputItemId: src.outputItemId,
+    outputItemCode: src.outputItemCode,
+    version: (last?.version ?? 0) + 1,
+    status: BOM_STATUS.DRAFT,
+    components: src.components.map((line) => ({
+      itemId: line.itemId,
+      itemCode: line.itemCode,
+      itemName: line.itemName,
+      unit: line.unit,
+      quantity: line.quantity,
+      scrapPercent: line.scrapPercent,
+      note: line.note,
     })),
-    src.note,
-    userId,
-  );
+    note: src.note,
+    createdBy: userId,
+  });
 }
 
 /** Which ACTIVE BOMs use this item */
