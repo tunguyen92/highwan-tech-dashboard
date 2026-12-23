@@ -54,6 +54,24 @@ function getMergedRanges(worksheet: ExcelJS.Worksheet) {
   return [...(worksheet.model as TemplateWorksheetModel).merges];
 }
 
+function cloneWorksheetModel(model: TemplateWorksheetModel, name: string): TemplateWorksheetModel {
+  const cloned = structuredClone(model);
+  cloned.name = name;
+  cloned.mergeCells = cloned.merges;
+  return cloned;
+}
+
+function copyWorksheetBorders(source: ExcelJS.Worksheet, target: ExcelJS.Worksheet) {
+  for (let row = 1; row <= source.rowCount; row++) {
+    for (let column = 1; column <= source.columnCount; column++) {
+      const border = source.getCell(row, column).border;
+      if (border && Object.keys(border).length > 0) {
+        target.getCell(row, column).border = structuredClone(border);
+      }
+    }
+  }
+}
+
 function unmergeRanges(worksheet: ExcelJS.Worksheet, ranges: string[]) {
   for (const range of ranges) worksheet.unMergeCells(range);
 }
@@ -297,12 +315,8 @@ export async function downloadSaleAmountExcel(
   for (let index = 1; index < SALE_PRODUCTION_LINES.length; index++) {
     const productionLine = SALE_PRODUCTION_LINES[index];
     const worksheet = workbook.addWorksheet(`template-${index}`);
-    const model: TemplateWorksheetModel = {
-      ...templateModel,
-      name: productionLine.sheetName,
-      mergeCells: templateModel.merges,
-    };
-    worksheet.model = model;
+    worksheet.model = cloneWorksheetModel(templateModel, productionLine.sheetName);
+    copyWorksheetBorders(templateWorksheet, worksheet);
   }
 
   for (const productionLine of SALE_PRODUCTION_LINES) {

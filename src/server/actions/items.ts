@@ -1,7 +1,10 @@
 "use server";
 
+import { itemHasCapability } from "@/lib/wms/constants";
+import { todayYmd, ymdToDate } from "@/lib/wms/format";
 import { can } from "@/lib/wms/permissions";
 import { run } from "@/server/lib/action";
+import { createInitialItemPrice, createItemPriceVersion } from "@/server/lib/item-price-service";
 import {
   createItem,
   deleteItem,
@@ -54,6 +57,9 @@ export async function createItemAction(input: unknown) {
     const data = itemCreateSchema.parse(input);
     if (data.price !== undefined && !can(user.role, "item:price:read")) throw new Error("FORBIDDEN");
     const item = await createItem(data);
+    if (data.price !== undefined && itemHasCapability(item, "sell")) {
+      await createInitialItemPrice(String(item._id), data.price, item.createdAt, user.id);
+    }
     return { id: String(item._id) };
   });
 }
@@ -65,9 +71,28 @@ export async function updateItemAction(itemId: unknown, input: unknown) {
       if (patch.price !== undefined) throw new Error("FORBIDDEN");
       delete patch.price;
     }
-    const item = await updateItem(objectId.parse(itemId), patch);
+    const id = objectId.parse(itemId);
+    const nextPrice = patch.price;
+    delete patch.price;
+    const updated = await updateItem(id, patch);
+    if (nextPrice !== undefined) {
+      if (itemHasCapability(updated, "sell")) {
+        await createItemPriceVersion(id, { price: nextPrice, effectiveFrom: ymdToDate(todayYmd()) }, user.id, {
+          replaceSameDay: true,
+        });
+      } else {
+        await updateItem(id, { price: nextPrice });
+      }
+    }
+    const item = await getNormalizedItem(id);
     return can(user.role, "item:price:read") ? item : withoutPrice(item);
   });
+}
+
+async function getNormalizedItem(itemId: string) {
+  const item = await Item.findById(itemId).lean();
+  if (!item) throw new Error("ITEM_NOT_FOUND");
+  return withItemCapabilities(item);
 }
 
 export async function setItemActiveAction(itemId: unknown, isActive: unknown) {

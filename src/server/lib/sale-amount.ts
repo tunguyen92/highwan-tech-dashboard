@@ -13,6 +13,7 @@ import { Item } from "@/server/models/item";
 import { Voucher } from "@/server/models/voucher";
 
 import { vnPeriod } from "./decimal";
+import { getItemPricesForReport } from "./item-price-service";
 import { itemCapabilityQuery } from "./item-service";
 
 const ReportDecimal = Decimal.clone({ precision: 150 });
@@ -50,7 +51,12 @@ function emptyReport(productionLine: SaleProductionLine): SaleAmountReport {
 }
 
 function finalizeReport(report: SaleAmountReport) {
-  report.rows.sort((a, b) => a.code.localeCompare(b.code) || a.name.localeCompare(b.name));
+  report.rows.sort(
+    (a, b) =>
+      a.code.localeCompare(b.code) ||
+      a.name.localeCompare(b.name) ||
+      (a.price ?? "").localeCompare(b.price ?? "", undefined, { numeric: true }),
+  );
   for (const row of report.rows) {
     if (row.price !== null) row.amount = new ReportDecimal(row.totalQuantity).times(row.price).toFixed();
   }
@@ -68,6 +74,7 @@ export async function getSaleAmounts(from: Date, to: Date) {
 
   const items = await Item.find(itemCapabilityQuery("sell"), "code name spec price").lean();
   const itemById = new Map(items.map((item) => [String(item._id), item]));
+  const priceVersions = await getItemPricesForReport([...itemById.keys()]);
   const vouchers = await Voucher.find({
     type: VOUCHER_TYPE.EXPORT_PRODUCT,
     direction: "OUT",
@@ -98,20 +105,29 @@ export async function getSaleAmounts(from: Date, to: Date) {
     });
 
     for (const { itemId, item, quantity: voucherQuantity } of productLines) {
+      const versions = priceVersions.get(itemId) ?? [];
+      let historicalPrice: string | undefined;
+      for (const version of versions) {
+        if (version.effectiveFrom > voucher.voucherDate) break;
+        historicalPrice = version.price;
+      }
+      const price = historicalPrice ?? (item.price == null ? null : new ReportDecimal(item.price.toString()).toFixed());
+      const rowKey = `${itemId}:${price ?? "NO_PRICE"}`;
       const rows = rowMaps[productionLine];
-      let row = rows.get(itemId);
+      let row = rows.get(rowKey);
       if (!row) {
         row = {
+          rowKey,
           itemId,
           code: item.code,
           name: item.name,
           spec: item.spec,
           quantities: {},
           totalQuantity: "0",
-          price: item.price == null ? null : new ReportDecimal(item.price.toString()).toFixed(),
+          price,
           amount: null,
         };
-        rows.set(itemId, row);
+        rows.set(rowKey, row);
       }
 
       const quantity = new ReportDecimal(voucherQuantity.toString());

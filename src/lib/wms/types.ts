@@ -29,6 +29,18 @@ export type ItemDTO = {
   isActive: boolean;
 };
 
+export type ItemPriceVersionDTO = {
+  _id: string;
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  itemSpec?: string;
+  price: string;
+  effectiveFrom: string;
+  note?: string;
+  createdAt: string;
+};
+
 export type StockRow = {
   itemId: string;
   code: string;
@@ -261,6 +273,7 @@ export type SaleAmountReport = {
   productionLines: SaleProductionLine[];
   deliveries: { id: string; number: string; date: string }[];
   rows: {
+    rowKey: string;
     itemId: string;
     code: string;
     name: string;

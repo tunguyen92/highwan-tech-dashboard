@@ -1,29 +1,159 @@
 "use client";
 
-import { useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 
-import { Download, RefreshCw } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Download, Pencil, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageCard, tableClass } from "@/app/(main)/dashboard/_components/wms/page-card";
 import { EmptyRow, LoadingRows } from "@/app/(main)/dashboard/_components/wms/table-states";
 import { useCachedLoad } from "@/app/(main)/dashboard/_components/wms/use-cached-load";
+import { useCan } from "@/app/(main)/dashboard/_components/wms/user-context";
 import { CalendarDatePicker } from "@/components/calendar-date-picker";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n/provider";
-import { unwrap, unwrapAs } from "@/lib/wms/action-client";
+import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
 import { SALE_PRODUCTION_LINES, type SaleProductionLine } from "@/lib/wms/constants";
-import { currentPeriod, formatDate, formatPrice, formatQty } from "@/lib/wms/format";
+import { currentPeriod, formatDate, formatPrice, formatQty, parsePriceInput, todayYmd } from "@/lib/wms/format";
 import { getSaleAmountTotals, SALE_VAT_RATES, type SaleVatRate } from "@/lib/wms/sale-amount";
 import type { SaleAmountReport as SaleAmountReportData } from "@/lib/wms/types";
+import { createItemPriceVersionAction } from "@/server/actions/item-prices";
 import { saleAmountAction, saleAmountExportAction } from "@/server/actions/reports";
 
 import { downloadSaleAmountExcel } from "./sale-amount-excel";
+
+const pricePattern = /^\d+(\.\d{1,2})?$/;
+
+function SalePriceEditor({
+  itemId,
+  code,
+  price,
+  reload,
+}: {
+  itemId: string;
+  code: string;
+  price: string | null;
+  reload: () => void;
+}) {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState(price ?? "");
+  const [effectiveFrom, setEffectiveFrom] = useState(todayYmd());
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const inputId = `sale-price-${itemId}`;
+
+  function changeOpen(nextOpen: boolean) {
+    if (nextOpen) {
+      setValue(price ?? "");
+      setEffectiveFrom(todayYmd());
+      setError("");
+    }
+    setOpen(nextOpen);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!pricePattern.test(value)) {
+      setError(t("Enter a price with up to 2 decimal places."));
+      return;
+    }
+
+    setSaving(true);
+    const result = await unwrap(
+      invalidateWmsAfter(createItemPriceVersionAction({ itemId, price: value, effectiveFrom }), queryClient),
+    );
+    setSaving(false);
+    if (result === null) return;
+
+    toast.success(t("Price version added."));
+    setOpen(false);
+    reload();
+  }
+
+  return (
+    <Popover open={open} onOpenChange={changeOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-mr-2 tabular-nums"
+          aria-label={t("Edit price for {code}", { code })}
+        >
+          <Pencil data-icon="inline-start" />
+          {price === null ? "-" : formatPrice(price)}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-72">
+        <PopoverHeader>
+          <PopoverTitle>{t("Edit price for {code}", { code })}</PopoverTitle>
+          <PopoverDescription>{t("Update the item catalog price used by this report.")}</PopoverDescription>
+        </PopoverHeader>
+        <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+          <FieldGroup>
+            <Field data-invalid={Boolean(error)}>
+              <FieldLabel htmlFor={inputId}>{t("Price (VND)")}</FieldLabel>
+              <Input
+                id={inputId}
+                ref={inputRef}
+                inputMode="decimal"
+                autoComplete="off"
+                maxLength={100}
+                value={formatPrice(value)}
+                aria-invalid={Boolean(error)}
+                onChange={(event) => {
+                  const input = event.currentTarget.value;
+                  const caret = event.currentTarget.selectionStart ?? input.length;
+                  const nextPrice = parsePriceInput(input);
+                  const nextCaret = formatPrice(parsePriceInput(input.slice(0, caret))).length;
+                  setValue(nextPrice);
+                  setError("");
+                  requestAnimationFrame(() => inputRef.current?.setSelectionRange(nextCaret, nextCaret));
+                }}
+              />
+              {error ? <FieldError>{error}</FieldError> : null}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={`${inputId}-effective`}>{t("Effective from")}</FieldLabel>
+              <CalendarDatePicker
+                id={`${inputId}-effective`}
+                value={effectiveFrom}
+                onChange={setEffectiveFrom}
+                disabled={saving}
+              />
+            </Field>
+          </FieldGroup>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)} disabled={saving}>
+              {t("Cancel")}
+            </Button>
+            <Button type="submit" size="sm" disabled={saving}>
+              {saving ? <Spinner data-icon="inline-start" /> : null}
+              {t("Save")}
+            </Button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 function SaleAmountTable({
   data,
@@ -39,6 +169,9 @@ function SaleAmountTable({
   onVatRateChange: (vatRate: SaleVatRate) => void;
 }) {
   const t = useT();
+  const canWriteItems = useCan("item:write");
+  const canReadPrice = useCan("item:price:read");
+  const canEditPrice = canWriteItems && canReadPrice;
   const deliveries = data?.deliveries ?? [];
   const columns = 6 + deliveries.length;
   const headerRowSpan = deliveries.length > 0 ? 3 : 1;
@@ -78,7 +211,7 @@ function SaleAmountTable({
         {deliveries.length > 0 ? (
           <TableRow>
             {deliveries.map((delivery) => (
-              <TableHead key={delivery.id} className="text-right text-muted-foreground">
+              <TableHead key={delivery.id} className="text-muted-foreground text-right">
                 {formatDate(delivery.date)}
               </TableHead>
             ))}
@@ -102,7 +235,7 @@ function SaleAmountTable({
         ) : null}
         {!loading &&
           data?.rows.map((row) => (
-            <TableRow key={row.itemId}>
+            <TableRow key={row.rowKey}>
               <TableCell className="font-medium">{row.code}</TableCell>
               <TableCell>{row.name}</TableCell>
               <TableCell>{row.spec || "-"}</TableCell>
@@ -113,7 +246,11 @@ function SaleAmountTable({
               ))}
               <TableCell className="text-right font-medium tabular-nums">{formatQty(row.totalQuantity)}</TableCell>
               <TableCell className="text-right tabular-nums">
-                {row.price === null ? "-" : formatPrice(row.price)}
+                {canEditPrice ? (
+                  <SalePriceEditor itemId={row.itemId} code={row.code} price={row.price} reload={reload} />
+                ) : (
+                  formatPrice(row.price) || "-"
+                )}
               </TableCell>
               <TableCell className="text-right font-medium tabular-nums">
                 {row.amount === null ? "-" : formatPrice(row.amount)}

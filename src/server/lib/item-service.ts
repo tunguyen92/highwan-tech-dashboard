@@ -12,6 +12,7 @@ import {
 import { Bom } from "@/server/models/bom";
 import { Inventory } from "@/server/models/inventory";
 import { Item } from "@/server/models/item";
+import { ItemPriceVersion } from "@/server/models/item-price-version";
 import { ProductionOrder } from "@/server/models/production-order";
 import { StockTransaction } from "@/server/models/stock-transaction";
 import { Voucher } from "@/server/models/voucher";
@@ -183,6 +184,7 @@ export async function deleteItem(itemId: string) {
   if (inventory && Number(inventory.onHand.toString()) !== 0) throw new Error("ITEM_HAS_STOCK");
 
   await Inventory.deleteMany({ itemId });
+  await ItemPriceVersion.deleteMany({ itemId });
   const result = await Item.deleteOne({ _id: itemId });
   if (result.deletedCount === 0) throw new Error("ITEM_NOT_FOUND");
 }

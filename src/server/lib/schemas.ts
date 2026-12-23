@@ -106,6 +106,22 @@ export const itemPageFilterSchema = itemFilterSchema.extend({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
+export const itemPriceCreateSchema = z.object({
+  itemId: objectId,
+  price: z
+    .string()
+    .trim()
+    .max(100)
+    .regex(/^\d+(\.\d{1,2})?$/, "Invalid price"),
+  effectiveFrom: ymd,
+  note: z.string().trim().max(500).optional(),
+});
+export const itemPriceFilterSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  itemId: objectId.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
 
 export const bomComponentsSchema = z
   .array(

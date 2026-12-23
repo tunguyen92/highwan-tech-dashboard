@@ -35,6 +35,7 @@ import {
   ShoppingBag,
   SquareArrowUpRight,
   Stethoscope,
+  Tags,
   UserRound,
   Users,
   UtensilsCrossed,
@@ -132,6 +133,13 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/warehouse/items",
         icon: Package,
         permission: "item:read",
+      },
+      {
+        id: "prices",
+        title: "Finished product prices",
+        url: "/dashboard/warehouse/prices",
+        icon: Tags,
+        permission: "item:price:read",
       },
       {
         id: "boms",
