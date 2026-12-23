@@ -92,6 +92,7 @@ ProductionOrderSchema.pre("validate", function () {
 
 ProductionOrderSchema.index({ status: 1, createdAt: -1 });
 ProductionOrderSchema.index({ productId: 1, status: 1 });
+ProductionOrderSchema.index({ status: 1, "materials.itemId": 1 });
 
 export const ProductionOrder: Model<IProductionOrder> =
   models.ProductionOrder || model<IProductionOrder>("ProductionOrder", ProductionOrderSchema);

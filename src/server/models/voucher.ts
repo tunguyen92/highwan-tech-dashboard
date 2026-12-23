@@ -137,5 +137,7 @@ VoucherSchema.index({ voucherNo: 1 }, { unique: true, partialFilterExpression: {
 VoucherSchema.index({ type: 1, voucherDate: -1, status: 1 });
 VoucherSchema.index({ period: 1, type: 1, status: 1 });
 VoucherSchema.index({ productionOrderId: 1, status: 1, voucherDate: -1 });
+VoucherSchema.index({ status: 1, voucherDate: -1 });
+VoucherSchema.index({ updatedAt: -1 });
 
 export const Voucher: Model<IVoucher> = models.Voucher || model<IVoucher>("Voucher", VoucherSchema);

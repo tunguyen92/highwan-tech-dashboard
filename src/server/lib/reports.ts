@@ -4,14 +4,15 @@ import { type PipelineStage, Types } from "mongoose";
 import {
   DEFAULT_RECONCILIATION_TOLERANCE_PERCENT,
   type ItemCategory,
+  itemHasCapability,
   VOUCHER_STATUS,
   VOUCHER_TYPE,
 } from "@/lib/wms/constants";
+import { BOM_STATUS, Bom } from "@/server/models/bom";
 import { Item } from "@/server/models/item";
 import { StockTransaction } from "@/server/models/stock-transaction";
 import { Voucher } from "@/server/models/voucher";
 
-import { explodeBom } from "./bom-explode";
 import { vnPeriod } from "./decimal";
 import { itemCapabilityQuery } from "./item-service";
 
@@ -336,10 +337,7 @@ export async function getMonthlyReconciliation(
   defaultTolerancePercent = DEFAULT_RECONCILIATION_TOLERANCE_PERCENT,
   onlyAbnormal = false,
 ) {
-  const [outputs, components] = await Promise.all([
-    Item.find(itemCapabilityQuery("manufacture"), "_id").lean(),
-    Item.find({}, "_id").lean(),
-  ]);
+  const outputs = await Item.find(itemCapabilityQuery("manufacture"), "_id").lean();
   const [produced, issued] = await Promise.all([
     StockTransaction.aggregate([
       {
@@ -366,7 +364,6 @@ export async function getMonthlyReconciliation(
         $match: {
           period,
           voucherType: { $in: ["EXPORT_PROCESSING", "PRODUCTION_RETURN", "PRODUCTION_RECEIPT"] },
-          itemId: { $in: components.map((item) => item._id) },
         },
       },
       {
@@ -399,40 +396,54 @@ export async function getMonthlyReconciliation(
     ]),
   ]);
 
+  const positiveProduced = produced.filter((entry) => dec(entry.qty).gt(0));
+  const activeBoms = await Bom.find({
+    outputItemId: { $in: positiveProduced.map((entry) => entry._id) },
+    status: BOM_STATUS.ACTIVE,
+  }).lean();
+  const bomByOutputId = new Map(activeBoms.map((bom) => [String(bom.outputItemId), bom]));
+
+  const itemIds = new Set<string>();
+  for (const bom of activeBoms) {
+    for (const component of bom.components) itemIds.add(String(component.itemId));
+  }
+  for (const entry of issued) itemIds.add(String(entry._id));
+  for (const entry of positiveProduced) itemIds.add(String(entry._id));
+
+  const items = await Item.find({ _id: { $in: [...itemIds].map((id) => new Types.ObjectId(id)) } }).lean();
+  const itemById = new Map(items.map((item) => [String(item._id), item]));
+
   // Theoretical direct component requirement, merged across all production outputs.
-  // A product without an ACTIVE BOM cannot be expanded: it is skipped
-  // and reported, so one missing BOM does not break the whole report.
   const need = new Map<string, { norm: Decimal; allowed: Decimal }>();
   const skippedProducts: { id: string; quantity: string }[] = [];
-  for (const p of produced) {
+  for (const p of positiveProduced) {
     const q = dec(p.qty);
-    if (q.lte(0)) continue;
-    let part: Awaited<ReturnType<typeof explodeBom>>;
-    try {
-      part = await explodeBom(p._id, q, { defaultTolerancePercent, directOnly: true, includeIntermediate: true });
-    } catch (e) {
-      if (String((e as Error).message).startsWith("BOM_NOT_FOUND")) {
-        skippedProducts.push({ id: p._id, quantity: q.toString() });
-        continue;
-      }
-      throw e;
+    const bom = bomByOutputId.get(String(p._id));
+    if (!bom) {
+      skippedProducts.push({ id: String(p._id), quantity: q.toString() });
+      continue;
     }
-    for (const [id, n] of part) {
+
+    for (const line of bom.components) {
+      const id = String(line.itemId);
+      const item = itemById.get(id);
+      if (!item) throw new Error(`ITEM_NOT_FOUND:${line.itemCode}`);
+      const norm = q.mul(line.quantity.toString());
+      const isNested = itemHasCapability(item, "manufacture");
+      const tolerance = line.scrapPercent > 0 ? line.scrapPercent : isNested ? 0 : defaultTolerancePercent;
       const cur = need.get(id) ?? { norm: new Decimal(0), allowed: new Decimal(0) };
-      cur.norm = cur.norm.plus(n.norm);
-      cur.allowed = cur.allowed.plus(n.allowed);
+      cur.norm = cur.norm.plus(norm);
+      cur.allowed = cur.allowed.plus(norm.mul(1 + tolerance / 100));
       need.set(id, cur);
     }
   }
 
   const actual = new Map<string, Decimal>(issued.map((i) => [String(i._id), dec(i.qty)]));
-
-  const ids = [...new Set([...need.keys(), ...actual.keys()])];
-  const items = await Item.find({ _id: { $in: ids.map((i) => new Types.ObjectId(i)) } }).lean();
+  const reportItemIds = new Set([...need.keys(), ...actual.keys()]);
 
   const rank: Record<ReconStatus, number> = { OVER: 0, NO_NORM: 1, UNDER: 2, OK: 3 };
   let rows = items
-    .filter((it) => !it.excludeFromReconciliation)
+    .filter((it) => reportItemIds.has(String(it._id)) && !it.excludeFromReconciliation)
     .map((it) => {
       const id = String(it._id);
       const norm = need.get(id)?.norm ?? new Decimal(0);
@@ -460,9 +471,8 @@ export async function getMonthlyReconciliation(
 
   if (onlyAbnormal) rows = rows.filter((r) => r.status !== "OK");
   rows.sort((a, b) => rank[a.status] - rank[b.status] || Math.abs(Number(b.diff)) - Math.abs(Number(a.diff)));
-  const skippedItems = await Item.find({ _id: { $in: skippedProducts.map((x) => new Types.ObjectId(x.id)) } }).lean();
   const skipped = skippedProducts.map((x) => {
-    const item = skippedItems.find((i) => String(i._id) === x.id);
+    const item = itemById.get(x.id);
     return {
       itemId: x.id,
       code: item?.code ?? x.id,
@@ -481,7 +491,7 @@ export async function getCurrentStock(f: CurrentStockFilter) {
     ...currentStockBaseStages(f),
     ...(f.lowOnly ? [{ $match: { isLow: true } }] : []),
     { $sort: { code: 1, _id: 1 } },
-    { $project: { inv: 0, previousStock: 0 } },
+    { $project: { inv: 0, previousStock: 0, wip: 0 } },
   ]);
   return mapCurrentStockRows(rows);
 }
@@ -497,7 +507,7 @@ export async function getCurrentStockPage(f: CurrentStockFilter & { page: number
           { $sort: { code: 1, _id: 1 } },
           { $skip: (f.page - 1) * f.pageSize },
           { $limit: f.pageSize },
-          { $project: { inv: 0, previousStock: 0 } },
+          { $project: { inv: 0, previousStock: 0, wip: 0 } },
         ],
         total: [...lowOnlyStages, { $count: "count" }],
         lowCount: [{ $match: { isLow: true } }, { $count: "count" }],

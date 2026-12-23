@@ -11,7 +11,11 @@ export async function connectDB() {
   cache.promise ??= Promise.resolve().then(() => {
     const uri = process.env.MONGODB_URI;
     if (!uri) throw new Error("MONGODB_URI is not set");
-    return mongoose.connect(uri, { bufferCommands: false });
+    return mongoose.connect(uri, {
+      autoCreate: false,
+      autoIndex: false,
+      bufferCommands: false,
+    });
   });
   cache.conn = await cache.promise;
   return cache.conn;

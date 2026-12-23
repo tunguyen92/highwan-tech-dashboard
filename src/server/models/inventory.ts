@@ -15,4 +15,6 @@ const InventorySchema = new Schema<IInventory>(
   { timestamps: { createdAt: false, updatedAt: true } },
 );
 
+InventorySchema.index({ itemId: 1 }, { unique: true });
+
 export const Inventory: Model<IInventory> = models.Inventory || model<IInventory>("Inventory", InventorySchema);
