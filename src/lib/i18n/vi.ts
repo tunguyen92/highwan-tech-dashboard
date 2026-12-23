@@ -239,6 +239,7 @@ export const vi: Record<string, string> = {
   "Finished product": "Thành phẩm",
   "No actions available": "Không có thao tác khả dụng",
   "Show discontinued items": "Hiện mã đã ngừng sử dụng",
+  "Show active items": "Hiện mã đang sử dụng",
   "Rows per page": "Số dòng mỗi trang",
   "Previous page": "Trang trước",
   "Next page": "Trang sau",

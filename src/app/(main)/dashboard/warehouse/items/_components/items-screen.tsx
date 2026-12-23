@@ -50,7 +50,7 @@ export function ItemsScreen() {
   const columnCount = canReadPrice ? 10 : 9;
   const [q, setQ] = useState("");
   const [category, setCategory] = useState<CategoryFilter>("ALL");
-  const [includeInactive, setIncludeInactive] = useState(false);
+  const [inactiveOnly, setInactiveOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [form, setForm] = useState<{ item: ItemDTO | null } | null>(null);
@@ -66,12 +66,12 @@ export function ItemsScreen() {
         listItemsPageAction({
           category: category === "ALL" ? undefined : category,
           q: q || undefined,
-          includeInactive,
+          inactiveOnly,
           page,
           pageSize,
         }),
       ),
-    [category, includeInactive, q, page, pageSize],
+    [category, inactiveOnly, q, page, pageSize],
   );
 
   const rows = data?.rows ?? [];
@@ -129,14 +129,14 @@ export function ItemsScreen() {
           <Field orientation="horizontal" className="w-auto">
             <Switch
               id="show-inactive"
-              checked={includeInactive}
+              checked={inactiveOnly}
               onCheckedChange={(checked) => {
-                setIncludeInactive(checked);
+                setInactiveOnly(checked);
                 setPage(1);
               }}
             />
             <FieldLabel htmlFor="show-inactive" className="font-normal">
-              {t("Show discontinued items")}
+              {inactiveOnly ? t("Show active items") : t("Show discontinued items")}
             </FieldLabel>
           </Field>
         </div>

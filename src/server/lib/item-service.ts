@@ -67,6 +67,7 @@ type ItemListFilter = {
   productionLine?: string;
   q?: string;
   includeInactive: boolean;
+  inactiveOnly: boolean;
 };
 
 function buildItemFilter(f: ItemListFilter) {
@@ -77,7 +78,8 @@ function buildItemFilter(f: ItemListFilter) {
     filter.$and = [...(filter.$and ?? []), itemCapabilityQuery(f.capability)];
   }
   if (f.productionLine) filter.productionLine = { $in: productionLineValues(f.productionLine) };
-  if (!f.includeInactive) filter.isActive = true;
+  if (f.inactiveOnly) filter.isActive = false;
+  else if (!f.includeInactive) filter.isActive = true;
   if (f.q) {
     const re = new RegExp(escapeRegex(f.q), "i");
     filter.$or = [{ code: re }, { name: re }, { spec: re }];

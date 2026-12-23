@@ -348,9 +348,9 @@ export function SaleAmountReport() {
       actions={
         <>
           <Button variant="outline" size="sm" onClick={reload} disabled={refreshing}>
-            <RefreshCw /> {t("Refresh")}
+            <RefreshCw data-icon="inline-start" /> {t("Refresh")}
           </Button>
-          <Button type="button" variant="outline" disabled={exporting} onClick={() => void exportExcel()}>
+          <Button type="button" variant="outline" size="sm" disabled={exporting} onClick={() => void exportExcel()}>
             {exporting ? <Spinner data-icon="inline-start" /> : <Download data-icon="inline-start" />}
             {t("Download Excel")}
           </Button>

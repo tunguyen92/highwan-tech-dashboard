@@ -101,6 +101,7 @@ export const itemFilterSchema = z.object({
   productionLine: z.string().trim().min(1).max(100).optional(),
   q: z.string().trim().max(100).optional(),
   includeInactive: z.boolean().default(false),
+  inactiveOnly: z.boolean().default(false),
 });
 export const itemPageFilterSchema = itemFilterSchema.extend({
   page: z.coerce.number().int().min(1).default(1),

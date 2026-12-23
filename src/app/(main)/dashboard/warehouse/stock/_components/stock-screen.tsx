@@ -74,7 +74,11 @@ export function StockScreen() {
 
   async function exportExcel() {
     const allRows = await unwrapAs<StockRow[]>(
-      currentStockAction({ category: category === "ALL" ? undefined : category, lowOnly, q: q || undefined }),
+      currentStockAction({
+        category: category === "ALL" ? undefined : category,
+        lowOnly,
+        q: q || undefined,
+      }),
     );
     if (allRows === null) return;
     await downloadExcel(

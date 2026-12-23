@@ -11,12 +11,17 @@ export async function GET(request: NextRequest) {
   if (includeInactiveParam !== null && !["true", "false"].includes(includeInactiveParam)) {
     return NextResponse.json({ error: "includeInactive must be true or false" }, { status: 400 });
   }
+  const inactiveOnlyParam = params.get("inactiveOnly");
+  if (inactiveOnlyParam !== null && !["true", "false"].includes(inactiveOnlyParam)) {
+    return NextResponse.json({ error: "inactiveOnly must be true or false" }, { status: 400 });
+  }
 
   const parsed = itemPageFilterSchema.safeParse({
     category: params.get("category") ?? undefined,
     capability: params.get("capability") ?? undefined,
     q: params.get("q") ?? undefined,
     includeInactive: includeInactiveParam === null || includeInactiveParam === "true",
+    inactiveOnly: inactiveOnlyParam === "true",
     page: params.get("page") ?? undefined,
     pageSize: params.get("pageSize") ?? undefined,
   });

@@ -236,6 +236,7 @@ export const ko: Record<string, string> = {
   "Finished product": "완제품",
   "No actions available": "사용 가능한 작업이 없습니다",
   "Show discontinued items": "사용 중지 품목 표시",
+  "Show active items": "사용 중인 품목 표시",
   "Rows per page": "페이지당 행 수",
   "Previous page": "이전 페이지",
   "Next page": "다음 페이지",
