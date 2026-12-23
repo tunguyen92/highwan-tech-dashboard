@@ -8,9 +8,9 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 
 import { PageCard, tableClass } from "@/app/(main)/dashboard/_components/wms/page-card";
-import { PaginationBar } from "@/app/(main)/dashboard/_components/wms/pagination-bar";
 import { SearchBox } from "@/app/(main)/dashboard/_components/wms/search-box";
 import { ProductionOrderStatusBadge } from "@/app/(main)/dashboard/_components/wms/status-badges";
+import { TablePagination } from "@/app/(main)/dashboard/_components/wms/table-pagination";
 import { EmptyRow, LoadingRows } from "@/app/(main)/dashboard/_components/wms/table-states";
 import { useCachedLoad } from "@/app/(main)/dashboard/_components/wms/use-cached-load";
 import { useCan } from "@/app/(main)/dashboard/_components/wms/user-context";
@@ -36,8 +36,6 @@ type ListResult = {
   page: number;
   pageSize: number;
 };
-const PAGE_SIZE = 20;
-
 export function ProductionOrdersScreen() {
   const t = useT();
   const router = useRouter();
@@ -46,6 +44,7 @@ export function ProductionOrdersScreen() {
   const [productionLine, setProductionLine] = useState("ALL");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [creating, setCreating] = useState(false);
 
   const { data, loading, failed, reload } = useCachedLoad(
@@ -58,13 +57,13 @@ export function ProductionOrdersScreen() {
           productionLine: productionLine === "ALL" ? undefined : productionLine,
           q: search || undefined,
           page,
-          pageSize: PAGE_SIZE,
+          pageSize,
         }),
       ),
-    [status, productionLine, search, page],
+    [status, productionLine, search, page, pageSize],
   );
   const rows = data?.rows ?? [];
-  const pageCount = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
 
   useEffect(() => {
     if (page > pageCount) setPage(pageCount);
@@ -188,7 +187,15 @@ export function ProductionOrdersScreen() {
               ))}
           </TableBody>
         </Table>
-        <PaginationBar page={page} pageSize={PAGE_SIZE} total={data?.total ?? 0} onPageChange={setPage} />
+        <TablePagination
+          page={page}
+          pageSize={pageSize}
+          total={data?.total ?? 0}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          summaryKey="{start}–{end} of {total} records"
+          navigationLabel="Record pages"
+        />
       </PageCard>
       {creating ? (
         <CreateProductionOrdersDialog

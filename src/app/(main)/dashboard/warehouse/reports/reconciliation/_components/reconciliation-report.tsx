@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Download, RefreshCw } from "lucide-react";
 
 import { PageCard, tableClass } from "@/app/(main)/dashboard/_components/wms/page-card";
 import { QtyInput } from "@/app/(main)/dashboard/_components/wms/qty-input";
 import { ReconStatusBadge } from "@/app/(main)/dashboard/_components/wms/status-badges";
+import { TablePagination } from "@/app/(main)/dashboard/_components/wms/table-pagination";
 import { EmptyRow, LoadingRows } from "@/app/(main)/dashboard/_components/wms/table-states";
 import { useCachedLoad } from "@/app/(main)/dashboard/_components/wms/use-cached-load";
 import { CalendarDatePicker } from "@/components/calendar-date-picker";
@@ -21,7 +22,7 @@ import { DEFAULT_RECONCILIATION_TOLERANCE_PERCENT } from "@/lib/wms/constants";
 import { downloadExcel } from "@/lib/wms/excel";
 import { currentPeriod, formatQty } from "@/lib/wms/format";
 import type { ReconResult } from "@/lib/wms/types";
-import { reconciliationAction } from "@/server/actions/reports";
+import { reconciliationAction, reconciliationPageAction } from "@/server/actions/reports";
 
 const STATUS_TEXT = {
   OVER: "Over norm",
@@ -30,31 +31,54 @@ const STATUS_TEXT = {
   OK: "Normal",
 };
 
+type ReconciliationReportPage = ReconResult & {
+  total: number;
+  over: number;
+  page: number;
+  pageSize: number;
+};
+
 export function ReconciliationReport() {
   const t = useT();
   const [period, setPeriod] = useState(currentPeriod());
   const [tolerance, setTolerance] = useState(String(DEFAULT_RECONCILIATION_TOLERANCE_PERCENT));
   const [onlyAbnormal, setOnlyAbnormal] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  const { data, loading, failed, refreshing, reload, fetchFresh } = useCachedLoad(
+  const { data, loading, failed, refreshing, reload } = useCachedLoad(
     "reconciliation-report",
     "report",
     () =>
-      unwrapAs<ReconResult>(
-        reconciliationAction({
+      unwrapAs<ReconciliationReportPage>(
+        reconciliationPageAction({
           period,
           tolerancePercent: tolerance === "" ? 0 : Number(tolerance),
           onlyAbnormal,
+          page,
+          pageSize,
         }),
       ),
-    [period, tolerance, onlyAbnormal],
+    [period, tolerance, onlyAbnormal, page, pageSize],
   );
   const rows = data?.rows ?? [];
   const skipped = data?.skipped ?? [];
-  const over = rows.filter((r) => r.status === "OVER" || r.status === "NO_NORM").length;
+  const over = data?.over ?? 0;
+  const total = data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+
+  useEffect(() => {
+    if (data && page > pageCount) setPage(pageCount);
+  }, [data, page, pageCount]);
 
   async function exportExcel() {
-    const fresh = await fetchFresh();
+    const fresh = await unwrapAs<ReconResult>(
+      reconciliationAction({
+        period,
+        tolerancePercent: tolerance === "" ? 0 : Number(tolerance),
+        onlyAbnormal,
+      }),
+    );
     if (!fresh) return;
     await downloadExcel(
       `doi-chieu-dinh-muc_${period}.xlsx`,
@@ -108,14 +132,36 @@ export function ReconciliationReport() {
       <div className="flex flex-wrap items-end gap-3 px-4">
         <Field className="w-44">
           <FieldLabel htmlFor="rc-period">{t("Month")}</FieldLabel>
-          <CalendarDatePicker id="rc-period" type="month" value={period} onChange={setPeriod} />
+          <CalendarDatePicker
+            id="rc-period"
+            type="month"
+            value={period}
+            onChange={(value) => {
+              setPeriod(value);
+              setPage(1);
+            }}
+          />
         </Field>
         <Field className="w-44">
           <FieldLabel htmlFor="rc-tol">{t("General tolerance (%)")}</FieldLabel>
-          <QtyInput id="rc-tol" value={tolerance} onChange={setTolerance} />
+          <QtyInput
+            id="rc-tol"
+            value={tolerance}
+            onChange={(value) => {
+              setTolerance(value);
+              setPage(1);
+            }}
+          />
         </Field>
         <Field orientation="horizontal" className="w-auto pb-1.5">
-          <Switch id="rc-abnormal" checked={onlyAbnormal} onCheckedChange={setOnlyAbnormal} />
+          <Switch
+            id="rc-abnormal"
+            checked={onlyAbnormal}
+            onCheckedChange={(checked) => {
+              setOnlyAbnormal(checked);
+              setPage(1);
+            }}
+          />
           <FieldLabel htmlFor="rc-abnormal" className="font-normal">
             {t("Only abnormal lines")}
           </FieldLabel>
@@ -181,6 +227,13 @@ export function ReconciliationReport() {
             ))}
         </TableBody>
       </Table>
+      <TablePagination
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        onPageChange={setPage}
+        onPageSizeChange={setPageSize}
+      />
       <ul className="text-muted-foreground list-disc space-y-1 px-8 text-xs">
         <li>
           {t(

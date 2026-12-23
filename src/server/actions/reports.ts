@@ -17,10 +17,12 @@ import {
   currentStockPageSchema,
   currentStockSchema,
   purchaseSalesSchema,
+  reconciliationPageSchema,
   reconciliationSchema,
   saleAmountExportSchema,
   saleAmountSchema,
   stockCardSchema,
+  stockSummaryPageSchema,
   stockSummarySchema,
 } from "@/server/lib/schemas";
 
@@ -45,6 +47,20 @@ export async function stockSummaryAction(input: unknown) {
     const d = stockSummarySchema.parse(input);
     const r = range(d.from, d.to);
     return getStockSummary(r.from, r.to, d.category);
+  });
+}
+
+export async function stockSummaryPageAction(input: unknown) {
+  return run("report:read", async () => {
+    const d = stockSummaryPageSchema.parse(input);
+    const r = range(d.from, d.to);
+    const rows = await getStockSummary(r.from, r.to, d.category);
+    return {
+      rows: rows.slice((d.page - 1) * d.pageSize, d.page * d.pageSize),
+      total: rows.length,
+      page: d.page,
+      pageSize: d.pageSize,
+    };
   });
 }
 
@@ -80,6 +96,21 @@ export async function reconciliationAction(input: unknown) {
   return run("report:read", async () => {
     const d = reconciliationSchema.parse(input);
     return getMonthlyReconciliation(d.period, d.tolerancePercent, d.onlyAbnormal);
+  });
+}
+
+export async function reconciliationPageAction(input: unknown) {
+  return run("report:read", async () => {
+    const d = reconciliationPageSchema.parse(input);
+    const result = await getMonthlyReconciliation(d.period, d.tolerancePercent, d.onlyAbnormal);
+    return {
+      ...result,
+      rows: result.rows.slice((d.page - 1) * d.pageSize, d.page * d.pageSize),
+      total: result.rows.length,
+      over: result.rows.filter((row) => row.status === "OVER" || row.status === "NO_NORM").length,
+      page: d.page,
+      pageSize: d.pageSize,
+    };
   });
 }
 

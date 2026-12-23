@@ -247,6 +247,8 @@ export const vi: Record<string, string> = {
   "Show discontinued items": "Hiện mã đã ngừng sử dụng",
   "Show active items": "Hiện mã đang sử dụng",
   "Rows per page": "Số dòng mỗi trang",
+  "{start}–{end} of {total} records": "Hiển thị {start}–{end} trên {total} bản ghi",
+  "Record pages": "Các trang bản ghi",
   "Previous page": "Trang trước",
   "Next page": "Trang sau",
   "Page {page}": "Trang {page}",

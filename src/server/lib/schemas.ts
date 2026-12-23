@@ -235,6 +235,10 @@ export const bomPageFilterSchema = bomFilterSchema.extend({
 });
 
 export const stockSummarySchema = z.object({ from: ymd, to: ymd, category: enumOf(ITEM_CATEGORY).optional() });
+export const stockSummaryPageSchema = stockSummarySchema.extend({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
 const reportDateRangeSchema = z.object({
   from: z.iso.date(),
   to: z.iso.date(),
@@ -250,6 +254,10 @@ export const reconciliationSchema = z.object({
   period: periodStr,
   tolerancePercent: z.number().min(0).max(100).default(DEFAULT_RECONCILIATION_TOLERANCE_PERCENT),
   onlyAbnormal: z.boolean().default(false),
+});
+export const reconciliationPageSchema = reconciliationSchema.extend({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 export const currentStockSchema = z.object({
   category: enumOf(ITEM_CATEGORY).optional(),

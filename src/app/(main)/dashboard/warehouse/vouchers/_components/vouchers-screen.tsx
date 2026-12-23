@@ -7,9 +7,9 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 
 import { PageCard, tableClass } from "@/app/(main)/dashboard/_components/wms/page-card";
-import { PaginationBar } from "@/app/(main)/dashboard/_components/wms/pagination-bar";
 import { SearchBox } from "@/app/(main)/dashboard/_components/wms/search-box";
 import { VoucherStatusBadge } from "@/app/(main)/dashboard/_components/wms/status-badges";
+import { TablePagination } from "@/app/(main)/dashboard/_components/wms/table-pagination";
 import { EmptyRow, LoadingRows } from "@/app/(main)/dashboard/_components/wms/table-states";
 import { useCachedLoad } from "@/app/(main)/dashboard/_components/wms/use-cached-load";
 import { useCan } from "@/app/(main)/dashboard/_components/wms/user-context";
@@ -38,8 +38,6 @@ type ListResult = {
   page: number;
   pageSize: number;
 };
-const PAGE_SIZE = 20;
-
 export function VouchersScreen({ direction }: { direction: "IN" | "OUT" }) {
   const router = useRouter();
   const t = useT();
@@ -54,6 +52,7 @@ export function VouchersScreen({ direction }: { direction: "IN" | "OUT" }) {
   const [period, setPeriod] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [sheet, setSheet] = useState<{ id: string | null } | null>(null);
 
   const { data, loading, failed, reload } = useCachedLoad(
@@ -68,10 +67,10 @@ export function VouchersScreen({ direction }: { direction: "IN" | "OUT" }) {
           period: period || undefined,
           search: search || undefined,
           page,
-          pageSize: PAGE_SIZE,
+          pageSize,
         }),
       ),
-    [direction, type, status, period, search, page],
+    [direction, type, status, period, search, page, pageSize],
   );
 
   const rows = data?.rows ?? [];
@@ -219,7 +218,15 @@ export function VouchersScreen({ direction }: { direction: "IN" | "OUT" }) {
               ))}
           </TableBody>
         </Table>
-        <PaginationBar page={page} pageSize={PAGE_SIZE} total={data?.total ?? 0} onPageChange={setPage} />
+        <TablePagination
+          page={page}
+          pageSize={pageSize}
+          total={data?.total ?? 0}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          summaryKey="{start}–{end} of {total} records"
+          navigationLabel="Record pages"
+        />
       </PageCard>
 
       {sheet && !isImport ? (

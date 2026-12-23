@@ -243,6 +243,8 @@ export const ko: Record<string, string> = {
   "Show discontinued items": "사용 중지 품목 표시",
   "Show active items": "사용 중인 품목 표시",
   "Rows per page": "페이지당 행 수",
+  "{start}–{end} of {total} records": "전체 {total}개 기록 중 {start}–{end}",
+  "Record pages": "기록 페이지",
   "Previous page": "이전 페이지",
   "Next page": "다음 페이지",
   "Page {page}": "{page}페이지",

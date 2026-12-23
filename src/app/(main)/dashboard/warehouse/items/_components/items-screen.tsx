@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, MoreHorizontal, Plus } from "lucide-react";
+import { MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/app/(main)/dashboard/_components/wms/confirm-dialogs";
 import { PageCard, tableClass } from "@/app/(main)/dashboard/_components/wms/page-card";
 import { SearchBox } from "@/app/(main)/dashboard/_components/wms/search-box";
 import { ItemCategoryBadge } from "@/app/(main)/dashboard/_components/wms/status-badges";
+import { TablePagination } from "@/app/(main)/dashboard/_components/wms/table-pagination";
 import { EmptyRow, LoadingRows } from "@/app/(main)/dashboard/_components/wms/table-states";
 import { useCachedLoad } from "@/app/(main)/dashboard/_components/wms/use-cached-load";
 import { useCan } from "@/app/(main)/dashboard/_components/wms/user-context";
@@ -24,7 +25,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -77,9 +77,6 @@ export function ItemsScreen() {
   const rows = data?.rows ?? [];
   const total = data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  const currentPage = Math.min(page, pageCount);
-  const pageStart = Math.max(1, Math.min(currentPage - 2, pageCount - 4));
-  const pages = Array.from({ length: Math.min(5, pageCount) }, (_, index) => pageStart + index);
 
   useEffect(() => {
     if (data && page > pageCount) setPage(pageCount);
@@ -228,72 +225,13 @@ export function ItemsScreen() {
               ))}
           </TableBody>
         </Table>
-        <footer className="bg-background flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-3 border-t px-4 py-2 text-sm">
-          <div className="text-muted-foreground flex flex-wrap items-center gap-4">
-            <span className="tabular-nums" aria-live="polite">
-              {t("{start}–{end} of {total} items", {
-                start: total ? (currentPage - 1) * pageSize + 1 : 0,
-                end: Math.min(currentPage * pageSize, total),
-                total,
-              })}
-            </span>
-            <div className="flex items-center gap-2">
-              <label htmlFor="items-page-size">{t("Rows per page")}</label>
-              <Select
-                value={String(pageSize)}
-                onValueChange={(value) => {
-                  setPageSize(Number(value));
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger id="items-page-size" size="sm" className="w-16">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent side="top">
-                  <SelectGroup>
-                    {[10, 25, 50, 100].map((size) => (
-                      <SelectItem key={size} value={String(size)}>
-                        {size}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <nav aria-label={t("Item pages")} className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label={t("Previous page")}
-              disabled={currentPage <= 1}
-              onClick={() => setPage(currentPage - 1)}
-            >
-              <ChevronLeft />
-            </Button>
-            {pages.map((pageNumber) => (
-              <Button
-                key={pageNumber}
-                variant={pageNumber === currentPage ? "secondary" : "ghost"}
-                size="icon-sm"
-                aria-label={t("Page {page}", { page: pageNumber })}
-                aria-current={pageNumber === currentPage ? "page" : undefined}
-                onClick={() => setPage(pageNumber)}
-              >
-                {pageNumber}
-              </Button>
-            ))}
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label={t("Next page")}
-              disabled={currentPage >= pageCount}
-              onClick={() => setPage(currentPage + 1)}
-            >
-              <ChevronRight />
-            </Button>
-          </nav>
-        </footer>
+        <TablePagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       </PageCard>
 
       {form ? (

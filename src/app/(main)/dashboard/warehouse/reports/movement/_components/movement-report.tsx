@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Download, RefreshCw } from "lucide-react";
 
 import { PageCard, tableClass } from "@/app/(main)/dashboard/_components/wms/page-card";
+import { TablePagination } from "@/app/(main)/dashboard/_components/wms/table-pagination";
 import { EmptyRow, LoadingRows } from "@/app/(main)/dashboard/_components/wms/table-states";
 import { useCachedLoad } from "@/app/(main)/dashboard/_components/wms/use-cached-load";
 import { CalendarDatePicker } from "@/components/calendar-date-picker";
@@ -17,9 +18,15 @@ import { unwrapAs } from "@/lib/wms/action-client";
 import { downloadExcel } from "@/lib/wms/excel";
 import { formatQty } from "@/lib/wms/format";
 import type { SummaryRow } from "@/lib/wms/types";
-import { stockSummaryAction } from "@/server/actions/reports";
+import { stockSummaryAction, stockSummaryPageAction } from "@/server/actions/reports";
 
 type CategoryFilter = "ALL" | "MATERIAL" | "SEMI" | "PRODUCT";
+type MovementReportPage = {
+  rows: SummaryRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
 
 export function MovementReport({
   from,
@@ -34,17 +41,36 @@ export function MovementReport({
 }) {
   const t = useT();
   const [category, setCategory] = useState<CategoryFilter>("ALL");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  const { data, loading, failed, refreshing, reload, fetchFresh } = useCachedLoad(
+  const { data, loading, failed, refreshing, reload } = useCachedLoad(
     "movement-report",
     "report",
-    () => unwrapAs<SummaryRow[]>(stockSummaryAction({ from, to, category: category === "ALL" ? undefined : category })),
-    [from, to, category],
+    () =>
+      unwrapAs<MovementReportPage>(
+        stockSummaryPageAction({
+          from,
+          to,
+          category: category === "ALL" ? undefined : category,
+          page,
+          pageSize,
+        }),
+      ),
+    [from, to, category, page, pageSize],
   );
-  const rows = data ?? [];
+  const rows = data?.rows ?? [];
+  const total = data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+
+  useEffect(() => {
+    if (data && page > pageCount) setPage(pageCount);
+  }, [data, page, pageCount]);
 
   async function exportExcel() {
-    const freshRows = await fetchFresh();
+    const freshRows = await unwrapAs<SummaryRow[]>(
+      stockSummaryAction({ from, to, category: category === "ALL" ? undefined : category }),
+    );
     if (!freshRows) return;
     await downloadExcel(
       `nhap-xuat-ton_${from}_${to}.xlsx`,
@@ -110,13 +136,35 @@ export function MovementReport({
       <div className="flex flex-wrap items-end gap-3 px-4">
         <Field className="w-40">
           <FieldLabel htmlFor="nxt-from">{t("From")}</FieldLabel>
-          <CalendarDatePicker id="nxt-from" value={from} max={to} onChange={setFrom} />
+          <CalendarDatePicker
+            id="nxt-from"
+            value={from}
+            max={to}
+            onChange={(value) => {
+              setFrom(value);
+              setPage(1);
+            }}
+          />
         </Field>
         <Field className="w-40">
           <FieldLabel htmlFor="nxt-to">{t("To")}</FieldLabel>
-          <CalendarDatePicker id="nxt-to" value={to} min={from} onChange={setTo} />
+          <CalendarDatePicker
+            id="nxt-to"
+            value={to}
+            min={from}
+            onChange={(value) => {
+              setTo(value);
+              setPage(1);
+            }}
+          />
         </Field>
-        <Tabs value={category} onValueChange={(value) => setCategory(value as CategoryFilter)}>
+        <Tabs
+          value={category}
+          onValueChange={(value) => {
+            setCategory(value as CategoryFilter);
+            setPage(1);
+          }}
+        >
           <TabsList>
             <TabsTrigger value="ALL">{t("All")}</TabsTrigger>
             <TabsTrigger value="MATERIAL">{t("Raw material")}</TabsTrigger>
@@ -178,6 +226,13 @@ export function MovementReport({
           </TableBody>
         </Table>
       </div>
+      <TablePagination
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        onPageChange={setPage}
+        onPageSizeChange={setPageSize}
+      />
       <p className="text-muted-foreground px-4 text-xs">
         {t(
           "Cancelled vouchers are recorded with a reversal dated on the day of cancellation: cancelling an issue shows in the In column of that period, cancelling a receipt shows in the Out column. Closed periods therefore never change.",
