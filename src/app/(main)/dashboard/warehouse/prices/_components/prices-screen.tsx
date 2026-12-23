@@ -65,7 +65,9 @@ export function PricesScreen() {
     <>
       <PageCard
         title={t("Finished product prices")}
-        description={t("Manage effective-dated selling prices. Reports use the version valid on each voucher date.")}
+        description={t(
+          "Manage effective-dated prices for semi-finished and finished products. Reports use the version valid on each voucher date.",
+        )}
         actions={
           <>
             <SearchBox

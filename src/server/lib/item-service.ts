@@ -88,12 +88,13 @@ function buildItemFilter(f: ItemListFilter) {
 }
 
 export function itemCapabilityQuery(capability: ItemCapability) {
-  const legacyCategories = (Object.keys(DEFAULT_ITEM_CAPABILITIES) as ItemCategory[]).filter(
-    (category) => DEFAULT_ITEM_CAPABILITIES[category][capability],
+  const allowedCategories = (Object.keys(DEFAULT_ITEM_CAPABILITIES) as ItemCategory[]).filter(
+    (category) => capability !== "sell" || category !== "MATERIAL",
   );
+  const legacyCategories = allowedCategories.filter((category) => DEFAULT_ITEM_CAPABILITIES[category][capability]);
   return {
     $or: [
-      { [`capabilities.${capability}`]: true },
+      { [`capabilities.${capability}`]: true, category: { $in: allowedCategories } },
       { [`capabilities.${capability}`]: { $exists: false }, category: { $in: legacyCategories } },
     ],
   };
@@ -124,6 +125,7 @@ export async function listItemsPage(f: ItemListFilter & { page: number; pageSize
 }
 
 export async function createItem(input: any) {
+  if (input.category === "MATERIAL" && input.capabilities?.sell) throw new Error("MATERIAL_NOT_SELLABLE");
   const minStock = D(input.minStock ?? "0");
   if (decimalsOf(minStock) > maxQuantityDecimalPlacesForUnit(input.unit)) {
     throw new Error("QTY_TOO_MANY_DECIMALS");
@@ -139,6 +141,8 @@ export async function createItem(input: any) {
 export async function updateItem(itemId: string, patch: Record<string, any>) {
   const item = await Item.findById(itemId);
   if (!item) throw new Error("ITEM_NOT_FOUND");
+  const nextCategory = patch.category ?? item.category;
+  if (nextCategory === "MATERIAL" && patch.capabilities?.sell) throw new Error("MATERIAL_NOT_SELLABLE");
 
   const unit = patch.unit ?? item.unit;
   const minStock = patch.minStock === undefined ? item.minStock : D(patch.minStock);

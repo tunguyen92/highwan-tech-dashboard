@@ -1,6 +1,6 @@
 "use server";
 
-import { itemHasCapability } from "@/lib/wms/constants";
+import { itemHasManagedPrice } from "@/lib/wms/constants";
 import { todayYmd, ymdToDate } from "@/lib/wms/format";
 import { can } from "@/lib/wms/permissions";
 import { run } from "@/server/lib/action";
@@ -57,7 +57,7 @@ export async function createItemAction(input: unknown) {
     const data = itemCreateSchema.parse(input);
     if (data.price !== undefined && !can(user.role, "item:price:read")) throw new Error("FORBIDDEN");
     const item = await createItem(data);
-    if (data.price !== undefined && itemHasCapability(item, "sell")) {
+    if (data.price !== undefined && itemHasManagedPrice(item)) {
       await createInitialItemPrice(String(item._id), data.price, item.createdAt, user.id);
     }
     return { id: String(item._id) };
@@ -74,9 +74,11 @@ export async function updateItemAction(itemId: unknown, input: unknown) {
     const id = objectId.parse(itemId);
     const nextPrice = patch.price;
     delete patch.price;
+    const current = await getNormalizedItem(id);
+    if (nextPrice !== undefined && !current.isActive) throw new Error("ITEM_INACTIVE");
     const updated = await updateItem(id, patch);
     if (nextPrice !== undefined) {
-      if (itemHasCapability(updated, "sell")) {
+      if (itemHasManagedPrice(updated)) {
         await createItemPriceVersion(id, { price: nextPrice, effectiveFrom: ymdToDate(todayYmd()) }, user.id, {
           replaceSameDay: true,
         });

@@ -28,6 +28,8 @@ export const ko: Record<string, string> = {
   "Finished product prices": "완제품 가격",
   "Manage effective-dated selling prices. Reports use the version valid on each voucher date.":
     "효력 일자별 판매 가격을 관리합니다. 보고서는 각 전표 일자에 유효한 버전을 사용합니다.",
+  "Manage effective-dated prices for semi-finished and finished products. Reports use the version valid on each voucher date.":
+    "반제품 및 완제품의 효력 일자별 가격을 관리합니다. 보고서는 각 전표 일자에 유효한 버전을 사용합니다.",
   "Add price version": "가격 버전 추가",
   "Add price version for {code}": "{code} 가격 버전 추가",
   "Earlier versions remain available, and each report uses the version valid on its voucher date.":
@@ -36,6 +38,8 @@ export const ko: Record<string, string> = {
   "Price version added.": "가격 버전이 추가되었습니다.",
   "No price versions yet.": "가격 버전이 없습니다.",
   "Only items enabled for sale can have a selling price.": "판매 가능한 품목만 판매 가격을 가질 수 있습니다.",
+  "Only semi-finished and finished products can have a managed price.": "반제품 및 완제품만 가격을 관리할 수 있습니다.",
+  Item: "품목",
   "A price version already exists for this item and effective date.":
     "이 품목과 효력 일자에 대한 가격 버전이 이미 있습니다.",
   "{start}–{end} of {total} price versions": "가격 버전 {total}개 중 {start}–{end}",
@@ -206,6 +210,7 @@ export const ko: Record<string, string> = {
     "전표, 재고 거래 또는 BOM이 있는 품목은 코드, 분류 및 단위를 변경할 수 없습니다.",
   Category: "분류",
   "Item capabilities": "품목 사용 기능",
+  "Raw materials cannot be enabled for sale.": "원자재는 판매 기능을 활성화할 수 없습니다.",
   "Capabilities control which inventory and production operations accept this item.":
     "이 기능은 재고 및 생산 작업에서 품목 사용 가능 여부를 결정합니다.",
   "Can receive purchases": "구매 입고 가능",

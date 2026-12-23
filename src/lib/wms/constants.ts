@@ -11,6 +11,12 @@ export const ITEM_CATEGORY_LABEL: Record<ItemCategory, string> = {
   PRODUCT: "Finished product",
 };
 
+export const ITEM_PRICE_CATEGORIES = [ITEM_CATEGORY.SEMI, ITEM_CATEGORY.PRODUCT] as const;
+
+export function itemHasManagedPrice(item: { category: ItemCategory }) {
+  return ITEM_PRICE_CATEGORIES.some((category) => item.category === category);
+}
+
 export const ITEM_CAPABILITY = {
   PURCHASE: "purchase",
   SELL: "sell",
@@ -33,7 +39,7 @@ export function itemCapabilities(item: {
   const defaults = DEFAULT_ITEM_CAPABILITIES[item.category];
   return {
     purchase: item.capabilities?.purchase ?? defaults.purchase,
-    sell: item.capabilities?.sell ?? defaults.sell,
+    sell: item.category !== ITEM_CATEGORY.MATERIAL && (item.capabilities?.sell ?? defaults.sell),
     manufacture: item.capabilities?.manufacture ?? defaults.manufacture,
     consume: item.capabilities?.consume ?? defaults.consume,
   };

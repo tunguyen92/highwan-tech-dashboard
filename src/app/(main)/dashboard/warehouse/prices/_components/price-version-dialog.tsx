@@ -26,6 +26,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n/provider";
 import { invalidateWmsAfter, unwrapAs } from "@/lib/wms/action-client";
+import { ITEM_PRICE_CATEGORIES } from "@/lib/wms/constants";
 import { formatPrice, parsePriceInput, todayYmd } from "@/lib/wms/format";
 import { createItemPriceVersionAction } from "@/server/actions/item-prices";
 
@@ -41,7 +42,7 @@ export function PriceVersionDialog({ itemId, onClose }: { itemId?: string; onClo
   const t = useT();
   const queryClient = useQueryClient();
   const priceInputRef = useRef<HTMLInputElement>(null);
-  const { items, loading: itemsLoading } = useItems({ capability: "sell" });
+  const { items, loading: itemsLoading } = useItems({ categories: [...ITEM_PRICE_CATEGORIES] });
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     mode: "onChange",
@@ -92,11 +93,10 @@ export function PriceVersionDialog({ itemId, onClose }: { itemId?: string; onClo
               name="itemId"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel>{t("Finished product")}</FieldLabel>
+                  <FieldLabel>{t("Item")}</FieldLabel>
                   <ItemPicker
                     items={items}
                     value={field.value || null}
-                    capability="sell"
                     disabled={isSubmitting || itemsLoading || Boolean(itemId)}
                     onChange={(item) => {
                       field.onChange(item._id);

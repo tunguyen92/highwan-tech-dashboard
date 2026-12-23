@@ -90,12 +90,19 @@ const itemFormSchema = z
     packSize: z.string().max(100),
     note: z.string().max(500),
   })
-  .superRefine(({ unit, minStock }, ctx) => {
+  .superRefine(({ category, capabilities, unit, minStock }, ctx) => {
     if (minStock !== "" && quantityPattern.test(minStock) && !isQuantityValidForUnit(minStock, unit)) {
       ctx.addIssue({
         code: "custom",
         message: "Quantity has more decimal places than allowed",
         path: ["minStock"],
+      });
+    }
+    if (category === "MATERIAL" && capabilities.sell) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Raw materials cannot be enabled for sale.",
+        path: ["capabilities", "sell"],
       });
     }
   });
@@ -140,6 +147,7 @@ export function ItemFormDialog({
     },
   });
   const { errors, isSubmitting, isValid } = form.formState;
+  const category = form.watch("category");
   const productionLines = includeCurrentOption(PRODUCTION_LINES, item?.productionLine);
   const units = includeCurrentOption(ITEM_UNITS, item?.unit);
 
@@ -157,7 +165,7 @@ export function ItemFormDialog({
       name: values.name.trim(),
       spec: blankToUndefined(values.spec),
       productionLine: blankToUndefined(values.productionLine),
-      ...(canManagePrice ? { price: blankToUndefined(values.price) } : {}),
+      ...(canManagePrice && item?.isActive !== false ? { price: blankToUndefined(values.price) } : {}),
       category: values.category,
       capabilities: values.capabilities,
       unit: values.unit.trim(),
@@ -353,7 +361,7 @@ export function ItemFormDialog({
               {t("Only M and KG units accept fractional quantities; all other units must be whole numbers.")}
             </FieldDescription>
 
-            <FieldSet data-invalid={Boolean(errors.capabilities?.root)}>
+            <FieldSet data-invalid={Boolean(errors.capabilities?.root || errors.capabilities?.sell)}>
               <FieldLegend>{t("Item capabilities")}</FieldLegend>
               <FieldDescription>
                 {t("Capabilities control which inventory and production operations accept this item.")}
@@ -370,6 +378,7 @@ export function ItemFormDialog({
                           id={`item-capability-${key}`}
                           name={field.name}
                           checked={field.value}
+                          disabled={key === "sell" && category === "MATERIAL"}
                           onCheckedChange={field.onChange}
                           onBlur={field.onBlur}
                           aria-invalid={fieldState.invalid}
@@ -377,6 +386,7 @@ export function ItemFormDialog({
                         <FieldLabel htmlFor={`item-capability-${key}`} className="font-normal">
                           {t(label)}
                         </FieldLabel>
+                        {fieldState.error?.message ? <FieldError>{t(fieldState.error.message)}</FieldError> : null}
                       </Field>
                     )}
                   />
@@ -387,8 +397,8 @@ export function ItemFormDialog({
               ) : null}
             </FieldSet>
 
-            <div className={canManagePrice ? "grid gap-4 sm:grid-cols-2" : "grid gap-4"}>
-              {canManagePrice ? (
+            <div className={canManagePrice && item?.isActive !== false ? "grid gap-4 sm:grid-cols-2" : "grid gap-4"}>
+              {canManagePrice && item?.isActive !== false ? (
                 <Controller
                   control={form.control}
                   name="price"

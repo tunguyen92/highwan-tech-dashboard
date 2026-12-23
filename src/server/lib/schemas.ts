@@ -84,16 +84,24 @@ const itemBaseSchema = z.object({
   note: z.string().trim().max(500).optional(),
 });
 
-export const itemCreateSchema = itemBaseSchema.superRefine(({ unit, minStock }, ctx) => {
+export const itemCreateSchema = itemBaseSchema.superRefine(({ category, capabilities, unit, minStock }, ctx) => {
   if (!isQuantityValidForUnit(minStock, unit)) {
     ctx.addIssue({ code: "custom", message: "Quantity has more decimal places than allowed", path: ["minStock"] });
   }
-});
-export const itemUpdateSchema = itemBaseSchema.partial().superRefine(({ unit, minStock }, ctx) => {
-  if (unit !== undefined && minStock !== undefined && !isQuantityValidForUnit(minStock, unit)) {
-    ctx.addIssue({ code: "custom", message: "Quantity has more decimal places than allowed", path: ["minStock"] });
+  if (category === "MATERIAL" && capabilities?.sell) {
+    ctx.addIssue({ code: "custom", message: "MATERIAL items cannot be sold", path: ["capabilities", "sell"] });
   }
 });
+export const itemUpdateSchema = itemBaseSchema
+  .partial()
+  .superRefine(({ category, capabilities, unit, minStock }, ctx) => {
+    if (unit !== undefined && minStock !== undefined && !isQuantityValidForUnit(minStock, unit)) {
+      ctx.addIssue({ code: "custom", message: "Quantity has more decimal places than allowed", path: ["minStock"] });
+    }
+    if (category === "MATERIAL" && capabilities?.sell) {
+      ctx.addIssue({ code: "custom", message: "MATERIAL items cannot be sold", path: ["capabilities", "sell"] });
+    }
+  });
 export const itemFilterSchema = z.object({
   category: enumOf(ITEM_CATEGORY).optional(),
   categories: z.array(enumOf(ITEM_CATEGORY)).min(1).optional(),

@@ -57,6 +57,9 @@ const ItemSchema = new Schema<IItem>(
 
 ItemSchema.pre("validate", function () {
   this.isStocked = true;
+  if (this.category === ITEM_CATEGORY.MATERIAL && this.capabilities?.sell) {
+    this.invalidate("capabilities.sell", "MATERIAL_NOT_SELLABLE");
+  }
 });
 
 // Once stock transactions exist, unit / type must not change (enforce in the service layer)

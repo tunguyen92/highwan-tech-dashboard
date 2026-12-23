@@ -28,6 +28,8 @@ export const vi: Record<string, string> = {
   "Finished product prices": "Giá thành phẩm",
   "Manage effective-dated selling prices. Reports use the version valid on each voucher date.":
     "Quản lý giá bán theo ngày hiệu lực. Báo cáo dùng phiên bản có hiệu lực tại ngày chứng từ.",
+  "Manage effective-dated prices for semi-finished and finished products. Reports use the version valid on each voucher date.":
+    "Quản lý giá bán thành phẩm và thành phẩm theo ngày hiệu lực. Báo cáo dùng phiên bản có hiệu lực tại ngày chứng từ.",
   "Add price version": "Thêm phiên bản giá",
   "Add price version for {code}": "Thêm phiên bản giá cho {code}",
   "Earlier versions remain available, and each report uses the version valid on its voucher date.":
@@ -36,6 +38,9 @@ export const vi: Record<string, string> = {
   "Price version added.": "Đã thêm phiên bản giá.",
   "No price versions yet.": "Chưa có phiên bản giá.",
   "Only items enabled for sale can have a selling price.": "Chỉ mã hàng được phép bán mới có giá bán.",
+  "Only semi-finished and finished products can have a managed price.":
+    "Chỉ bán thành phẩm và thành phẩm mới được quản lý giá.",
+  Item: "Mã hàng",
   "A price version already exists for this item and effective date.":
     "Đã có phiên bản giá của mã hàng vào ngày hiệu lực này.",
   "{start}–{end} of {total} price versions": "{start}–{end} trong tổng số {total} phiên bản giá",
@@ -208,6 +213,7 @@ export const vi: Record<string, string> = {
     "Mã, phân loại và đơn vị sẽ bị khóa khi mã hàng đã có phiếu, giao dịch kho hoặc định mức.",
   Category: "Phân loại",
   "Item capabilities": "Khả năng sử dụng",
+  "Raw materials cannot be enabled for sale.": "Nguyên vật liệu không được bật khả năng bán.",
   "Capabilities control which inventory and production operations accept this item.":
     "Các khả năng này quyết định mã hàng được dùng trong nghiệp vụ kho và sản xuất nào.",
   "Can receive purchases": "Có thể nhập mua",

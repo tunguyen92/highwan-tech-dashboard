@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
 
-import { itemHasCapability } from "@/lib/wms/constants";
+import { ITEM_PRICE_CATEGORIES, itemHasManagedPrice } from "@/lib/wms/constants";
 import { toYmd, ymdToDate } from "@/lib/wms/format";
 import { Item } from "@/server/models/item";
 import { ItemPriceVersion } from "@/server/models/item-price-version";
@@ -77,9 +77,10 @@ export async function createItemPriceVersion(
   createdBy: string,
   options: { replaceSameDay?: boolean } = {},
 ) {
-  const item = await Item.findById(itemId).select("price category capabilities createdAt").lean();
+  const item = await Item.findById(itemId).select("price category capabilities isActive createdAt").lean();
   if (!item) throw new Error("ITEM_NOT_FOUND");
-  if (!itemHasCapability(item, "sell")) throw new Error("ITEM_NOT_SELLABLE");
+  if (!item.isActive) throw new Error("ITEM_INACTIVE");
+  if (!itemHasManagedPrice(item)) throw new Error("ITEM_PRICE_CATEGORY_INVALID");
 
   await seedLegacyPrice(itemId, item.price, item.createdAt, createdBy);
 
@@ -107,7 +108,8 @@ export async function createItemPriceVersion(
 
 export async function listItemPriceVersions(filter: { q?: string; itemId?: string; page: number; pageSize: number }) {
   const itemFilter: Record<string, unknown> = {
-    $or: [{ "capabilities.sell": true }, { "capabilities.sell": { $exists: false }, category: "PRODUCT" }],
+    category: { $in: ITEM_PRICE_CATEGORIES },
+    isActive: true,
   };
   if (filter.itemId) itemFilter._id = filter.itemId;
   if (filter.q) {
