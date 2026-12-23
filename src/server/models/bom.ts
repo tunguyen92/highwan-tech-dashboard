@@ -1,6 +1,6 @@
 import { type Model, model, models, Schema, type Types } from "mongoose";
 
-import { BOM_STATUS, type BomStatus } from "@/lib/wms/constants";
+import { BOM_STATUS, type BomStatus, DEFAULT_BOM_SCRAP_PERCENT } from "@/lib/wms/constants";
 
 export type { BomStatus };
 export { BOM_STATUS };
@@ -38,7 +38,7 @@ const BomComponentSchema = new Schema<IBomComponent>(
     itemName: { type: String, required: true },
     unit: { type: String, required: true },
     quantity: { type: Schema.Types.Decimal128, required: true },
-    scrapPercent: { type: Number, default: 0, min: 0, max: 100 },
+    scrapPercent: { type: Number, default: DEFAULT_BOM_SCRAP_PERCENT, min: 0, max: 100 },
     note: { type: String, trim: true },
   },
   { _id: false },

@@ -3,6 +3,7 @@
 import { Types } from "mongoose";
 import { z } from "zod";
 
+import { DEFAULT_BOM_SCRAP_PERCENT } from "@/lib/wms/constants";
 import { run } from "@/server/lib/action";
 import { cloneBomAsDraft, createBomDraft, deleteBomDraft, getWhereUsed, updateBomDraft } from "@/server/lib/bom-draft";
 import { calculateBomRequirements, getBomTree } from "@/server/lib/bom-explode";
@@ -41,6 +42,7 @@ export async function getBomAction(bomId: unknown) {
       ...bom,
       components: bom.components.map((component) => ({
         ...component,
+        scrapPercent: component.scrapPercent ?? DEFAULT_BOM_SCRAP_PERCENT,
         itemSpec: specById.get(String(component.itemId)),
       })),
     };

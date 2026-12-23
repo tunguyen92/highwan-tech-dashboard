@@ -24,7 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n/provider";
 import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
-import { isQuantityValid } from "@/lib/wms/constants";
+import { DEFAULT_BOM_SCRAP_PERCENT, isQuantityValid } from "@/lib/wms/constants";
 import { formatDate } from "@/lib/wms/format";
 import type { BomDTO } from "@/lib/wms/types";
 import { useLoad } from "@/lib/wms/use-load";
@@ -100,7 +100,7 @@ export function BomEditor({ bomId }: { bomId: string }) {
         itemSpec: line.itemSpec,
         unit: line.unit,
         quantity: line.quantity,
-        scrapPercent: String(line.scrapPercent),
+        scrapPercent: String(line.scrapPercent ?? DEFAULT_BOM_SCRAP_PERCENT),
         note: line.note ?? "",
       })),
     });
@@ -148,7 +148,7 @@ export function BomEditor({ bomId }: { bomId: string }) {
             itemSpec: item.spec,
             unit: item.unit,
             quantity,
-            scrapPercent: "0",
+            scrapPercent: String(DEFAULT_BOM_SCRAP_PERCENT),
             note: "",
           },
         ];
@@ -178,7 +178,7 @@ export function BomEditor({ bomId }: { bomId: string }) {
             filled.map((line) => ({
               itemId: line.itemId,
               quantity: line.quantity,
-              scrapPercent: Number(line.scrapPercent || "0"),
+              scrapPercent: Number(line.scrapPercent || String(DEFAULT_BOM_SCRAP_PERCENT)),
               note: line.note.trim() === "" ? undefined : line.note.trim(),
             })),
           ),
@@ -297,7 +297,7 @@ export function BomEditor({ bomId }: { bomId: string }) {
                   itemSpec: undefined,
                   unit: "",
                   quantity: "",
-                  scrapPercent: "0",
+                  scrapPercent: String(DEFAULT_BOM_SCRAP_PERCENT),
                   note: "",
                 })
               }

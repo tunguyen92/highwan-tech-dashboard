@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   BOM_STATUS,
+  DEFAULT_BOM_SCRAP_PERCENT,
   DEFAULT_RECONCILIATION_TOLERANCE_PERCENT,
   ITEM_CAPABILITY,
   ITEM_CATEGORY,
@@ -137,7 +138,7 @@ export const bomComponentsSchema = z
     z.object({
       itemId: objectId,
       quantity: bomQty,
-      scrapPercent: z.number().min(0).max(100).default(0),
+      scrapPercent: z.number().min(0).max(100).default(DEFAULT_BOM_SCRAP_PERCENT),
       note: z.string().trim().max(300).optional(),
     }),
   )

@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
 
-import { itemHasCapability } from "@/lib/wms/constants";
+import { DEFAULT_BOM_SCRAP_PERCENT, itemHasCapability } from "@/lib/wms/constants";
 import { BOM_STATUS, Bom } from "@/server/models/bom";
 import { Item } from "@/server/models/item";
 
@@ -34,7 +34,7 @@ async function buildComponents(outputItemId: string, components: ComponentInput[
       itemName: it.name,
       unit: it.unit,
       quantity: q,
-      scrapPercent: l.scrapPercent ?? 0,
+      scrapPercent: l.scrapPercent ?? DEFAULT_BOM_SCRAP_PERCENT,
       note: l.note,
     };
   });
