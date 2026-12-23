@@ -1,6 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactCompiler: true,
+  experimental: {
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
+  },
   serverExternalPackages: ["mongoose", "bcryptjs"],
   compiler: {
     removeConsole: process.env.NODE_ENV === "production" ? { exclude: ["warn", "error"] } : false,
