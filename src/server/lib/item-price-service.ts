@@ -155,19 +155,31 @@ export async function listItemPriceVersions(filter: { q?: string; itemId?: strin
   };
 }
 
-export async function getItemPricesForReport(itemIds: string[]) {
-  const items = await Item.find({ _id: { $in: itemIds } })
-    .select("_id price createdAt")
-    .lean();
-  await backfillLegacyItemPrices(items);
-  const versions = await ItemPriceVersion.find({ itemId: { $in: itemIds } })
+export async function getItemPricesForReport(
+  items: { _id: Types.ObjectId; price?: Types.Decimal128; createdAt: Date }[],
+  through: Date,
+) {
+  const versions = await ItemPriceVersion.find({
+    itemId: { $in: items.map((item) => item._id) },
+    effectiveFrom: { $lte: through },
+  })
     .sort({ itemId: 1, effectiveFrom: 1, _id: 1 })
     .lean();
-  const byItem = new Map<string, { effectiveFrom: Date; price: string }[]>();
+  const byItem = new Map<string, { effectiveFrom: Date; price: string }[]>(
+    items.map((item) => [
+      String(item._id),
+      item.price === undefined
+        ? []
+        : [{ effectiveFrom: ymdToDate(toYmd(item.createdAt)), price: item.price.toString() }],
+    ]),
+  );
   for (const version of versions) {
     const key = String(version.itemId);
     const list = byItem.get(key) ?? [];
-    list.push({ effectiveFrom: version.effectiveFrom, price: version.price.toString() });
+    const legacyIndex = list.findIndex((entry) => entry.effectiveFrom.getTime() === version.effectiveFrom.getTime());
+    if (legacyIndex === -1) list.push({ effectiveFrom: version.effectiveFrom, price: version.price.toString() });
+    else list[legacyIndex] = { effectiveFrom: version.effectiveFrom, price: version.price.toString() };
+    list.sort((a, b) => a.effectiveFrom.getTime() - b.effectiveFrom.getTime());
     byItem.set(key, list);
   }
   return byItem;

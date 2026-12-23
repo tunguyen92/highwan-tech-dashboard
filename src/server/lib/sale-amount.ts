@@ -72,9 +72,6 @@ export async function getSaleAmounts(from: Date, to: Date) {
     SALE_PRODUCTION_LINE_NAMES.map((line) => [line, new Map<string, SaleAmountReport["rows"][number]>()]),
   ) as Record<SaleProductionLine, Map<string, SaleAmountReport["rows"][number]>>;
 
-  const items = await Item.find(itemCapabilityQuery("sell"), "code name spec price").lean();
-  const itemById = new Map(items.map((item) => [String(item._id), item]));
-  const priceVersions = await getItemPricesForReport([...itemById.keys()]);
   const vouchers = await Voucher.find({
     type: VOUCHER_TYPE.EXPORT_PRODUCT,
     direction: "OUT",
@@ -83,6 +80,15 @@ export async function getSaleAmounts(from: Date, to: Date) {
   })
     .sort({ voucherDate: 1, voucherNo: 1, _id: 1 })
     .lean();
+  const itemIds = [...new Set(vouchers.flatMap((voucher) => voucher.lines.map((line) => line.itemId)))];
+  const items = await Item.find({
+    _id: { $in: itemIds },
+    ...itemCapabilityQuery("sell"),
+  })
+    .select("code name spec price createdAt")
+    .lean();
+  const itemById = new Map(items.map((item) => [String(item._id), item]));
+  const priceVersions = await getItemPricesForReport(items, to);
 
   for (const voucher of vouchers) {
     const displayNumber = voucher.documentNumber || voucher.voucherNo || String(voucher._id);
