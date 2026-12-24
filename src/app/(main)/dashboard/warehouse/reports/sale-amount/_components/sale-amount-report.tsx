@@ -35,8 +35,6 @@ import type { SaleAmountReport as SaleAmountReportData } from "@/lib/wms/types";
 import { createItemPriceVersionAction } from "@/server/actions/item-prices";
 import { saleAmountAction, saleAmountExportAction } from "@/server/actions/reports";
 
-import { downloadSaleAmountExcel } from "./sale-amount-excel";
-
 const pricePattern = /^\d+(\.\d{1,2})?$/;
 
 function SalePriceEditor({
@@ -331,6 +329,7 @@ export function SaleAmountReport() {
         documentNumber: string;
       }>(saleAmountExportAction({ period }));
       if (exportData) {
+        const { downloadSaleAmountExcel } = await import("./sale-amount-excel");
         await downloadSaleAmountExcel(exportData.reports, period, vatRate, exportData.documentNumber);
       }
     } catch (error) {

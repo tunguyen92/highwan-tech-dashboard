@@ -36,7 +36,6 @@ import { confirmVoucherAction, getVoucherAction, saveDraftAction } from "@/serve
 import { GoodsIssueDetails } from "./goods-issue-details";
 import { GoodsIssuePreview } from "./goods-issue-preview";
 import { type VoucherDocumentFormValues, voucherDocumentFormSchema } from "./goods-issue-types";
-import { createVoucherIssueWorkbook } from "./voucher-issue-excel";
 import { getVoucherRemarkText, type VoucherDocumentLine } from "./voucher-paper";
 
 export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
@@ -280,6 +279,7 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
 
   async function downloadXlsx() {
     try {
+      const { createVoucherIssueWorkbook } = await import("./voucher-issue-excel");
       const workbook = createVoucherIssueWorkbook({
         documentNumber: documentNumber || loaded?.voucherNo || "",
         date,

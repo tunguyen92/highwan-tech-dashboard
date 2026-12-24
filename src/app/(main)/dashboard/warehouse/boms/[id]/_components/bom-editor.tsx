@@ -20,14 +20,12 @@ import { BomStatusBadge } from "@/app/(main)/dashboard/_components/wms/status-ba
 import { useItems } from "@/app/(main)/dashboard/_components/wms/use-items";
 import { useCan } from "@/app/(main)/dashboard/_components/wms/user-context";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n/provider";
 import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
 import { DEFAULT_BOM_SCRAP_PERCENT, isQuantityValid } from "@/lib/wms/constants";
 import { formatDate } from "@/lib/wms/format";
 import type { BomDTO } from "@/lib/wms/types";
-import { useLoad } from "@/lib/wms/use-load";
 import {
   activateBomAction,
   cloneBomAction,
@@ -58,21 +56,35 @@ const bomEditorSchema = z.object({
 
 type BomEditorFormValues = z.infer<typeof bomEditorSchema>;
 
-export function BomEditor({ bomId }: { bomId: string }) {
+export function BomEditor({ bomId, initialBom }: { bomId: string; initialBom: BomDTO }) {
   const t = useT();
   const router = useRouter();
   const queryClient = useQueryClient();
   const canWrite = useCan("bom:write");
   const canActivate = useCan("bom:activate");
-  const { items } = useItems();
-  const { data: bom, loading, reload } = useLoad(() => unwrapAs<BomDTO>(getBomAction(bomId)), [bomId]);
+  const [bom, setBom] = useState(initialBom);
+  const editable = bom.status === "DRAFT" && canWrite;
+  const { items } = useItems({ enabled: editable });
 
-  const nextKey = useRef(1);
+  const nextKey = useRef(initialBom.components.length + 1);
+  const lastResetAt = useRef(initialBom.updatedAt);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [confirm, setConfirm] = useState<"activate" | "delete" | "clone" | null>(null);
   const form = useForm<BomEditorFormValues>({
     resolver: zodResolver(bomEditorSchema),
-    defaultValues: { components: [] },
+    defaultValues: {
+      components: initialBom.components.map((line, index) => ({
+        key: index + 1,
+        itemId: line.itemId,
+        itemCode: line.itemCode,
+        itemName: line.itemName,
+        itemSpec: line.itemSpec,
+        unit: line.unit,
+        quantity: line.quantity,
+        scrapPercent: String(line.scrapPercent ?? DEFAULT_BOM_SCRAP_PERCENT),
+        note: line.note ?? "",
+      })),
+    },
   });
   const {
     append,
@@ -90,7 +102,8 @@ export function BomEditor({ bomId }: { bomId: string }) {
 
   // Reset the local editor state whenever a fresh copy of the BOM arrives
   useEffect(() => {
-    if (!bom) return;
+    if (bom.updatedAt === lastResetAt.current) return;
+    lastResetAt.current = bom.updatedAt;
     reset({
       components: bom.components.map((line) => ({
         key: nextKey.current++,
@@ -106,12 +119,10 @@ export function BomEditor({ bomId }: { bomId: string }) {
     });
   }, [bom, reset]);
 
-  if (loading && !bom) return <Skeleton className="h-64 w-full" />;
-  if (!bom) return <p className="text-muted-foreground">{t("BOM not found.")}</p>;
-
-  const editable = bom.status === "DRAFT" && canWrite;
-  const itemById = new Map(items.map((item) => [item._id, item]));
-  const outputItem = itemById.get(bom.outputItemId);
+  async function reload() {
+    const refreshed = await unwrapAs<BomDTO>(getBomAction(bomId));
+    if (refreshed) setBom(refreshed);
+  }
 
   function patchLine(key: number, patch: Partial<BomEditorComponent>) {
     const index = form.getValues("components").findIndex((line) => line.key === key);
@@ -226,9 +237,9 @@ export function BomEditor({ bomId }: { bomId: string }) {
         title={
           <span className="flex flex-wrap items-center gap-2">
             {bom.outputItemCode}
-            <span className="text-muted-foreground text-base font-normal">{outputItem?.name}</span>
-            {outputItem?.spec ? (
-              <span className="text-muted-foreground text-base font-normal">{outputItem.spec}</span>
+            <span className="text-muted-foreground text-base font-normal">{bom.outputItemName}</span>
+            {bom.outputItemSpec ? (
+              <span className="text-muted-foreground text-base font-normal">{bom.outputItemSpec}</span>
             ) : null}
             <span className="text-base font-normal tabular-nums"> v{bom.version}</span>
             <BomStatusBadge status={bom.status} />
@@ -316,7 +327,7 @@ export function BomEditor({ bomId }: { bomId: string }) {
               <BomExplodePanel
                 outputItemId={bom.outputItemId}
                 outputItemCode={bom.outputItemCode}
-                outputItemUnit={outputItem?.unit}
+                outputItemUnit={bom.outputItemUnit}
               />
             ) : (
               <p className="text-muted-foreground px-4 text-sm">

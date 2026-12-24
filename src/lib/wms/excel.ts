@@ -1,8 +1,7 @@
-import ExcelJS from "exceljs";
-
 type ExportCell = string | number | null | undefined;
 
 export async function downloadExcel(filename: string, headers: string[], rows: ExportCell[][]) {
+  const { default: ExcelJS } = await import("exceljs");
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet("Data");
 

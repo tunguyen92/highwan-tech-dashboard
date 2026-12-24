@@ -1,6 +1,7 @@
 import mongoose, { type ClientSession, Types } from "mongoose";
 
-import { BOM_STATUS, type BomStatus, itemHasCapability } from "@/lib/wms/constants";
+import { BOM_STATUS, type BomStatus, DEFAULT_BOM_SCRAP_PERCENT, itemHasCapability } from "@/lib/wms/constants";
+import type { BomDTO } from "@/lib/wms/types";
 import { Bom } from "@/server/models/bom";
 import { Item } from "@/server/models/item";
 
@@ -15,6 +16,40 @@ type BomPageFilter = {
 };
 
 const escapeRegex = (value: string) => value.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+
+export async function getBomDetail(bomId: string): Promise<BomDTO | null> {
+  const bom = await Bom.findById(bomId).lean();
+  if (!bom) return null;
+
+  const itemIds = [bom.outputItemId, ...bom.components.map((component) => component.itemId)];
+  const items = await Item.find({ _id: { $in: itemIds } }, "name spec unit").lean();
+  const itemById = new Map(items.map((item) => [String(item._id), item]));
+  const outputItem = itemById.get(String(bom.outputItemId));
+
+  return {
+    _id: String(bom._id),
+    outputItemId: String(bom.outputItemId),
+    outputItemCode: bom.outputItemCode,
+    outputItemName: outputItem?.name,
+    outputItemSpec: outputItem?.spec,
+    outputItemUnit: outputItem?.unit,
+    version: bom.version,
+    status: bom.status,
+    effectiveFrom: bom.effectiveFrom?.toISOString(),
+    components: bom.components.map((component) => ({
+      itemId: String(component.itemId),
+      itemCode: component.itemCode,
+      itemName: component.itemName,
+      scrapPercent: component.scrapPercent ?? DEFAULT_BOM_SCRAP_PERCENT,
+      itemSpec: itemById.get(String(component.itemId))?.spec,
+      unit: component.unit,
+      quantity: component.quantity.toString(),
+      note: component.note,
+    })),
+    note: bom.note,
+    updatedAt: bom.updatedAt.toISOString(),
+  };
+}
 
 export async function listBomsPage(f: BomPageFilter) {
   const match: Record<string, unknown> = {};
@@ -73,7 +108,8 @@ export async function assertNoCycle(
   const stack = componentItemIds.map(String);
 
   while (stack.length) {
-    const id = stack.pop()!;
+    const id = stack.pop();
+    if (id === undefined) break;
     if (id === target) throw new Error("BOM_CIRCULAR_REFERENCE");
     if (visited.has(id)) continue;
     visited.add(id);

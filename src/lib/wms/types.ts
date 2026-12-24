@@ -113,6 +113,9 @@ export type BomDTO = {
   _id: string;
   outputItemId: string;
   outputItemCode: string;
+  outputItemName?: string;
+  outputItemSpec?: string;
+  outputItemUnit?: string;
   version: number;
   status: BomStatus;
   effectiveFrom?: string;

@@ -3,14 +3,12 @@
 import { Types } from "mongoose";
 import { z } from "zod";
 
-import { DEFAULT_BOM_SCRAP_PERCENT } from "@/lib/wms/constants";
 import { run } from "@/server/lib/action";
 import { cloneBomAsDraft, createBomDraft, deleteBomDraft, getWhereUsed, updateBomDraft } from "@/server/lib/bom-draft";
 import { calculateBomRequirements, getBomTree } from "@/server/lib/bom-explode";
-import { activateBom, listBomsPage } from "@/server/lib/bom-service";
+import { activateBom, getBomDetail, listBomsPage } from "@/server/lib/bom-service";
 import { bomComponentsSchema, bomFilterSchema, bomPageFilterSchema, objectId, qty } from "@/server/lib/schemas";
 import { Bom } from "@/server/models/bom";
-import { Item } from "@/server/models/item";
 
 export async function listBomsPageAction(input: unknown = {}) {
   return run("bom:read", async () => listBomsPage(bomPageFilterSchema.parse(input)));
@@ -33,20 +31,7 @@ export async function listBomsAction(input: unknown = {}) {
 }
 
 export async function getBomAction(bomId: unknown) {
-  return run("bom:read", async () => {
-    const bom = await Bom.findById(objectId.parse(bomId)).lean();
-    if (!bom) return null;
-    const items = await Item.find({ _id: { $in: bom.components.map((component) => component.itemId) } }, "spec").lean();
-    const specById = new Map(items.map((item) => [String(item._id), item.spec]));
-    return {
-      ...bom,
-      components: bom.components.map((component) => ({
-        ...component,
-        scrapPercent: component.scrapPercent ?? DEFAULT_BOM_SCRAP_PERCENT,
-        itemSpec: specById.get(String(component.itemId)),
-      })),
-    };
-  });
+  return run("bom:read", () => getBomDetail(objectId.parse(bomId)));
 }
 
 export async function createBomDraftAction(outputItemId: unknown, components: unknown, note?: unknown) {
