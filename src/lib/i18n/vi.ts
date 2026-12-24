@@ -540,8 +540,8 @@ export const vi: Record<string, string> = {
   "Turn a salary workbook into one Excel file per employee, packaged in a ZIP.":
     "Chuyển bảng lương thành một tệp Excel cho mỗi nhân viên, đóng gói trong tệp ZIP.",
   "Split salary workbook": "Tách bảng lương",
-  "Upload one salary workbook to generate an individual Excel payslip for each employee.":
-    "Tải lên một bảng lương để tạo một phiếu lương Excel riêng cho từng nhân viên.",
+  "Upload one salary workbook to generate an individual Excel or PNG payslip for each employee.":
+    "Tải lên một bảng lương để tạo một phiếu lương Excel hoặc PNG riêng cho từng nhân viên.",
   "Drag and drop your salary workbook": "Kéo và thả bảng lương",
   "Click to choose a different file": "Nhấp để chọn tệp khác",
   "or click to browse. Only .xlsx workbooks are supported.": "hoặc nhấp để duyệt tệp. Chỉ hỗ trợ bảng tính .xlsx.",
@@ -553,9 +553,15 @@ export const vi: Record<string, string> = {
   "Reading workbook...": "Đang đọc bảng lương...",
   Clear: "Xóa",
   "Download ZIP again": "Tải lại tệp ZIP",
-  "Split and download ZIP": "Tách và tải ZIP",
+  "Output format": "Định dạng đầu ra",
+  "Payslip output format": "Định dạng đầu ra phiếu lương",
+  "Excel files": "Tệp Excel",
+  "PNG images": "Ảnh PNG",
+  "Create and download image ZIP": "Tạo và tải ZIP ảnh",
+  "Split and download Excel ZIP": "Tách và tải ZIP Excel",
   "Choose an .xlsx workbook.": "Hãy chọn một bảng tính .xlsx.",
   "Split and downloaded {count} payslip files.": "Đã tách và tải {count} phiếu lương.",
+  "Created and downloaded {count} payslip images.": "Đã tạo và tải {count} ảnh phiếu lương.",
   "Unable to generate the payslip ZIP.": "Không thể tạo tệp ZIP phiếu lương.",
   "{completed} of {total} payslips split": "Đã tách {completed}/{total} phiếu lương",
   Warehouse: "Kho",

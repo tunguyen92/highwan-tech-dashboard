@@ -537,8 +537,8 @@ export const ko: Record<string, string> = {
   "Turn a salary workbook into one Excel file per employee, packaged in a ZIP.":
     "급여 워크북을 직원별 Excel 급여명세서로 변환하고 ZIP 파일로 묶습니다.",
   "Split salary workbook": "급여 워크북 분할",
-  "Upload one salary workbook to generate an individual Excel payslip for each employee.":
-    "급여 워크북을 업로드하면 직원별 Excel 급여명세서를 생성합니다.",
+  "Upload one salary workbook to generate an individual Excel or PNG payslip for each employee.":
+    "급여 워크북을 업로드하면 직원별 Excel 또는 PNG 급여명세서를 생성합니다.",
   "Drag and drop your salary workbook": "급여 워크북을 끌어다 놓으세요",
   "Click to choose a different file": "다른 파일을 선택하려면 클릭하세요",
   "or click to browse. Only .xlsx workbooks are supported.": "또는 클릭하여 찾아보세요. .xlsx 워크북만 지원됩니다.",
@@ -550,9 +550,15 @@ export const ko: Record<string, string> = {
   "Reading workbook...": "워크북 읽는 중...",
   Clear: "지우기",
   "Download ZIP again": "ZIP 다시 다운로드",
-  "Split and download ZIP": "분할 및 ZIP 다운로드",
+  "Output format": "출력 형식",
+  "Payslip output format": "급여명세서 출력 형식",
+  "Excel files": "Excel 파일",
+  "PNG images": "PNG 이미지",
+  "Create and download image ZIP": "이미지 ZIP 생성 및 다운로드",
+  "Split and download Excel ZIP": "분할 및 Excel ZIP 다운로드",
   "Choose an .xlsx workbook.": ".xlsx 워크북을 선택하세요.",
   "Split and downloaded {count} payslip files.": "급여명세서 {count}개를 분할하여 다운로드했습니다.",
+  "Created and downloaded {count} payslip images.": "급여명세서 이미지 {count}개를 생성하여 다운로드했습니다.",
   "Unable to generate the payslip ZIP.": "급여명세서 ZIP을 생성할 수 없습니다.",
   "{completed} of {total} payslips split": "급여명세서 {total}개 중 {completed}개 분할됨",
   Warehouse: "창고",

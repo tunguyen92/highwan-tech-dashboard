@@ -1,6 +1,10 @@
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
 
+import { renderWorksheetImage } from "./worksheet-image";
+
+export type PayslipOutputFormat = "excel" | "image";
+
 export interface PayslipData {
   STT: number;
   "Họ và tên": string;
@@ -356,7 +360,8 @@ function fillSection(
 async function exportSalarySlip(
   employee: PayslipData,
   template: ArrayBuffer,
-): Promise<{ buffer: ArrayBuffer | Uint8Array; fileName: string }> {
+  outputFormat: PayslipOutputFormat,
+): Promise<{ data: ArrayBuffer | Uint8Array | Blob; fileName: string }> {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(template.slice(0));
 
@@ -382,13 +387,14 @@ async function exportSalarySlip(
   fillSection(worksheet, employee, 40, DEDUCTION_ROWS);
   worksheet.getCell("E50").value = employee["Họ và tên"];
 
-  const buffer = await workbook.xlsx.writeBuffer();
-  const safeName = `Phiếu lương ${employee["Họ và tên"]}_${employee.month}-${employee.year}.xlsx`.replace(
+  const extension = outputFormat === "image" ? "png" : "xlsx";
+  const safeName = `Phiếu lương ${employee["Họ và tên"]}_${employee.month}-${employee.year}.${extension}`.replace(
     /[\\/:*?"<>|]/g,
     "-",
   );
+  const data = outputFormat === "image" ? await renderWorksheetImage(worksheet) : await workbook.xlsx.writeBuffer();
 
-  return { buffer, fileName: safeName };
+  return { data, fileName: safeName };
 }
 
 function uniqueFileName(fileName: string, existing: Set<string>): string {
@@ -410,6 +416,7 @@ function uniqueFileName(fileName: string, existing: Set<string>): string {
 export async function createPayslipZip(
   employees: PayslipData[],
   onProgress?: (completed: number, total: number) => void,
+  outputFormat: PayslipOutputFormat = "excel",
 ): Promise<Blob> {
   if (employees.length === 0) throw new Error("No employee rows were found in the salary workbook.");
 
@@ -420,9 +427,9 @@ export async function createPayslipZip(
   const fileNames = new Set<string>();
 
   for (const [index, employee] of employees.entries()) {
-    const result = await exportSalarySlip(employee, template);
-    zip.file(uniqueFileName(result.fileName, fileNames), result.buffer, {
-      binary: true,
+    const result = await exportSalarySlip(employee, template, outputFormat);
+    zip.file(uniqueFileName(result.fileName, fileNames), result.data, {
+      binary: outputFormat !== "image",
     });
     onProgress?.(index + 1, employees.length);
   }
