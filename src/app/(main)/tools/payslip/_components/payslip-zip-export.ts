@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
 
-import { renderWorksheetImage } from "./worksheet-image";
+import { createWorksheetImageLayout, renderWorksheetImage } from "./worksheet-image";
 
 export type PayslipOutputFormat = "excel" | "image";
 
@@ -359,15 +359,11 @@ function fillSection(
 
 async function exportSalarySlip(
   employee: PayslipData,
-  template: ArrayBuffer,
+  workbook: ExcelJS.Workbook,
+  worksheet: ExcelJS.Worksheet,
   outputFormat: PayslipOutputFormat,
+  imageLayout = outputFormat === "image" ? createWorksheetImageLayout(worksheet) : undefined,
 ): Promise<{ data: ArrayBuffer | Uint8Array | Blob; fileName: string }> {
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(template.slice(0));
-
-  const worksheet = workbook.getWorksheet(1);
-  if (!worksheet) throw new Error("Worksheet missing from payslip template.");
-
   const month = Number(employee.month);
   const year = Number(employee.year);
   const previousMonth = month === 1 ? 12 : month - 1;
@@ -392,7 +388,7 @@ async function exportSalarySlip(
     /[\\/:*?"<>|]/g,
     "-",
   );
-  const data = outputFormat === "image" ? await renderWorksheetImage(worksheet) : await workbook.xlsx.writeBuffer();
+  const data = imageLayout ? await renderWorksheetImage(imageLayout) : await workbook.xlsx.writeBuffer();
 
   return { data, fileName: safeName };
 }
@@ -423,11 +419,16 @@ export async function createPayslipZip(
   const response = await fetch("/documents/payslip-template.xlsx");
   if (!response.ok) throw new Error("The payslip template could not be loaded.");
   const template = await response.arrayBuffer();
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(template);
+  const worksheet = workbook.getWorksheet(1);
+  if (!worksheet) throw new Error("Worksheet missing from payslip template.");
+  const imageLayout = outputFormat === "image" ? createWorksheetImageLayout(worksheet) : undefined;
   const zip = new JSZip();
   const fileNames = new Set<string>();
 
   for (const [index, employee] of employees.entries()) {
-    const result = await exportSalarySlip(employee, template, outputFormat);
+    const result = await exportSalarySlip(employee, workbook, worksheet, outputFormat, imageLayout);
     zip.file(uniqueFileName(result.fileName, fileNames), result.data, {
       binary: outputFormat !== "image",
     });

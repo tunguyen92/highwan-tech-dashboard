@@ -7,6 +7,28 @@ type WorksheetImageCell = ExcelJS.Cell & {
 type WorksheetImageColor = Partial<ExcelJS.Color> & { tint?: number };
 type BorderSide = "top" | "right" | "bottom" | "left";
 type HorizontalBorderSide = Extract<BorderSide, "top" | "bottom">;
+interface WorksheetImageCellLayout {
+  cell: WorksheetImageCell;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  columns: Array<{
+    x: number;
+    width: number;
+    top?: Partial<ExcelJS.Border>;
+    bottom?: Partial<ExcelJS.Border>;
+  }>;
+  left?: Partial<ExcelJS.Border>;
+  right?: Partial<ExcelJS.Border>;
+}
+
+export interface WorksheetImageLayout {
+  cells: WorksheetImageCellLayout[];
+  pageWidth: number;
+  logicalWidth: number;
+  logicalHeight: number;
+}
 
 const COLUMN_WIDTH_MULTIPLIER = 7;
 const COLUMN_WIDTH_PADDING = 5;
@@ -244,28 +266,21 @@ function drawCellText(
   });
 }
 
-function drawCell(
-  context: CanvasRenderingContext2D,
+function createCellLayout(
   worksheet: ExcelJS.Worksheet,
   cell: WorksheetImageCell,
   x: number,
   y: number,
   columnCount: number,
   rowCount: number,
-  pageWidth: number,
-) {
+): WorksheetImageCellLayout {
   const { width, height, columns, rows } = getMergedSize(worksheet, cell, columnCount, rowCount);
   const { col, row } = cell.fullAddress;
   const endColumn = col + columns - 1;
   const endRow = row + rows - 1;
-  const { border, fill } = cell.style;
+  const columnLayouts: WorksheetImageCellLayout["columns"] = [];
+  let columnX = x;
 
-  if (fill?.type === "pattern" && fill.pattern !== "none") {
-    context.fillStyle = getArgbColor(fill.fgColor);
-    context.fillRect(x, y, width, height);
-  }
-
-  let columnOffset = x;
   for (let offset = 0; offset < columns; offset++) {
     const column = col + offset;
     const segmentWidth = getColumnWidth(worksheet, column);
@@ -274,48 +289,54 @@ function drawCell(
     const shouldDrawOuterColumn = column === 2 && Boolean(ownTopBorder || ownBottomBorder);
 
     if (isTableColumn(column) || shouldDrawOuterColumn) {
-      drawBorder(
-        context,
-        columnOffset,
-        y,
-        segmentWidth,
-        height,
-        "top",
-        getOuterBorder(
+      columnLayouts.push({
+        x: columnX,
+        width: segmentWidth,
+        top: getOuterBorder(
           column === 2 ? ownTopBorder : getHorizontalBorder(worksheet, row, column, "top"),
           "top",
           row,
           column,
         ),
-      );
-      drawBorder(
-        context,
-        columnOffset,
-        y,
-        segmentWidth,
-        height,
-        "bottom",
-        getOuterBorder(
+        bottom: getOuterBorder(
           column === 2 ? ownBottomBorder : getHorizontalBorder(worksheet, endRow, column, "bottom"),
           "bottom",
           endRow,
           column,
         ),
-      );
+      });
     }
-    columnOffset += segmentWidth;
+    columnX += segmentWidth;
   }
 
-  drawBorder(
-    context,
+  return {
+    cell,
     x,
     y,
     width,
     height,
-    "right",
-    getOuterBorder(worksheet.getCell(row, endColumn).style.border?.right, "right", row, endColumn),
-  );
-  drawBorder(context, x, y, width, height, "left", getOuterBorder(border?.left, "left", row, col));
+    columns: columnLayouts,
+    left: getOuterBorder(cell.style.border?.left, "left", row, col),
+    right: getOuterBorder(worksheet.getCell(row, endColumn).style.border?.right, "right", row, endColumn),
+  };
+}
+
+function drawCell(context: CanvasRenderingContext2D, layout: WorksheetImageCellLayout, pageWidth: number) {
+  const { cell, x, y, width, height, columns, left, right } = layout;
+  const { fill } = cell.style;
+
+  if (fill?.type === "pattern" && fill.pattern !== "none") {
+    context.fillStyle = getArgbColor(fill.fgColor);
+    context.fillRect(x, y, width, height);
+  }
+
+  for (const column of columns) {
+    drawBorder(context, column.x, y, column.width, height, "top", column.top);
+    drawBorder(context, column.x, y, column.width, height, "bottom", column.bottom);
+  }
+
+  drawBorder(context, x, y, width, height, "right", right);
+  drawBorder(context, x, y, width, height, "left", left);
 
   drawCellText(context, cell, x, y, width, height, pageWidth);
 }
@@ -329,11 +350,7 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   });
 }
 
-export async function renderWorksheetImage(worksheet: ExcelJS.Worksheet): Promise<Blob> {
-  if (typeof document === "undefined") {
-    throw new Error("Payslip images can only be created in a browser.");
-  }
-
+export function createWorksheetImageLayout(worksheet: ExcelJS.Worksheet): WorksheetImageLayout {
   const columnCount = worksheet.columnCount;
   const rowCount = worksheet.rowCount;
   const columnOffsets = [CANVAS_MARGIN];
@@ -349,6 +366,34 @@ export async function renderWorksheetImage(worksheet: ExcelJS.Worksheet): Promis
   const logicalWidth = columnOffsets[columnCount] + CANVAS_MARGIN;
   const pageWidth = logicalWidth - CANVAS_MARGIN * 2;
   const logicalHeight = rowOffsets[rowCount] + CANVAS_MARGIN;
+  const cells: WorksheetImageCellLayout[] = [];
+
+  worksheet.eachRow({ includeEmpty: true }, (row) => {
+    for (let columnNumber = 1; columnNumber <= columnCount; columnNumber++) {
+      const cell = row.getCell(columnNumber) as WorksheetImageCell;
+      if (cell.isMerged && cell.master.address !== cell.address) continue;
+      cells.push(
+        createCellLayout(
+          worksheet,
+          cell,
+          columnOffsets[columnNumber - 1],
+          rowOffsets[row.number - 1],
+          columnCount,
+          rowCount,
+        ),
+      );
+    }
+  });
+
+  return { cells, pageWidth, logicalWidth, logicalHeight };
+}
+
+export async function renderWorksheetImage(layout: WorksheetImageLayout): Promise<Blob> {
+  if (typeof document === "undefined") {
+    throw new Error("Payslip images can only be created in a browser.");
+  }
+
+  const { cells, pageWidth, logicalWidth, logicalHeight } = layout;
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(logicalWidth * IMAGE_SCALE);
   canvas.height = Math.ceil(logicalHeight * IMAGE_SCALE);
@@ -359,22 +404,7 @@ export async function renderWorksheetImage(worksheet: ExcelJS.Worksheet): Promis
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, logicalWidth, logicalHeight);
 
-  worksheet.eachRow({ includeEmpty: true }, (row) => {
-    for (let columnNumber = 1; columnNumber <= columnCount; columnNumber++) {
-      const cell = row.getCell(columnNumber) as WorksheetImageCell;
-      if (cell.isMerged && cell.master.address !== cell.address) continue;
-      drawCell(
-        context,
-        worksheet,
-        cell,
-        columnOffsets[columnNumber - 1],
-        rowOffsets[row.number - 1],
-        columnCount,
-        rowCount,
-        pageWidth,
-      );
-    }
-  });
+  for (const cell of cells) drawCell(context, cell, pageWidth);
 
   return canvasToBlob(canvas);
 }
