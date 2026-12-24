@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 import { hashPassword } from "@/server/lib/auth";
 import { connectDB } from "@/server/lib/db";
+import { backfillLegacyItemPrices } from "@/server/lib/item-price-service";
 import { Bom } from "@/server/models/bom";
 import { Counter } from "@/server/models/counter";
 import { Inventory } from "@/server/models/inventory";
@@ -19,6 +20,16 @@ async function main() {
     await m.syncIndexes();
     console.log("indexes synced:", m.modelName);
   }
+
+  const legacyPricedItems = await Item.find({
+    category: { $in: ["SEMI", "PRODUCT"] },
+    isActive: true,
+    price: { $exists: true },
+  })
+    .select("_id price createdAt")
+    .lean();
+  await backfillLegacyItemPrices(legacyPricedItems);
+  console.log("legacy item prices backfilled:", legacyPricedItems.length);
 
   if ((await User.countDocuments({ role: ROLE.ADMIN })) === 0) {
     const username = process.env.ADMIN_USERNAME;

@@ -117,8 +117,7 @@ export async function listItemPriceVersions(filter: { q?: string; itemId?: strin
     itemFilter.$and = [{ $or: [{ code: pattern }, { name: pattern }, { spec: pattern }] }];
   }
 
-  const items = await Item.find(itemFilter).select("_id code name spec price createdAt").lean();
-  await backfillLegacyItemPrices(items);
+  const items = await Item.find(itemFilter).select("_id code name spec").lean();
   const itemById = new Map(items.map((item) => [String(item._id), item]));
   const itemIds = items.map((item) => item._id);
   const query = { itemId: { $in: itemIds } };
