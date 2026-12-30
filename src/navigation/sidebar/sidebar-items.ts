@@ -206,6 +206,12 @@ export const sidebarItems: NavGroup[] = [
             url: "/tools/payslip",
             icon: ReceiptText,
           },
+          {
+            id: "invoice-excel",
+            title: "PDF invoices to Excel",
+            url: "/tools/invoice-excel",
+            icon: FileSpreadsheet,
+          },
         ],
       },
     ],
