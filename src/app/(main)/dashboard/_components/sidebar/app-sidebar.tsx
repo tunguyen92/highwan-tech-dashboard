@@ -45,10 +45,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             <SidebarMenuButton asChild>
               <Link prefetch={false} href="/dashboard">
                 <Image
-                  src="/images/logo.png"
+                  src="/images/highwantech-icon/highwantech-icon-48.png"
                   alt=""
-                  width={400}
-                  height={400}
+                  width={48}
+                  height={48}
                   className="size-4 shrink-0 object-contain"
                 />
                 <span className="text-base font-semibold">{t(APP_CONFIG.name)}</span>
