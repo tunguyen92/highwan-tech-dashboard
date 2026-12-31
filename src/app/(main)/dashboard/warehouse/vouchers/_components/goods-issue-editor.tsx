@@ -12,9 +12,8 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/app/(main)/dashboard/_components/wms/confirm-dialogs";
-import { type PastedRow, PasteLinesDialog } from "@/app/(main)/dashboard/_components/wms/paste-lines-dialog";
 import { VoucherStatusBadge } from "@/app/(main)/dashboard/_components/wms/status-badges";
-import { useItems } from "@/app/(main)/dashboard/_components/wms/use-items";
+import { useSelectedItems } from "@/app/(main)/dashboard/_components/wms/use-selected-items";
 import { useCan } from "@/app/(main)/dashboard/_components/wms/user-context";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/provider";
@@ -45,11 +44,9 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
   const queryClient = useQueryClient();
   const canWrite = useCan("voucher:write");
   const canConfirm = useCan("voucher:confirm");
-  const { items, loading: itemsLoading } = useItems();
   const nextKey = useRef(1);
   const [currentId, setCurrentId] = useState(voucherId);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [pasteOpen, setPasteOpen] = useState(false);
   const form = useForm<VoucherDocumentFormValues>({
     resolver: zodResolver(voucherDocumentFormSchema),
     defaultValues: {
@@ -67,6 +64,9 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
   const documentNumber = useWatch({ control: form.control, name: "documentNumber" });
   const issueReason = useWatch({ control: form.control, name: "issueReason" });
   const lines = useWatch({ control: form.control, name: "lines" }) ?? [];
+  const { items, loading: itemsLoading } = useSelectedItems(
+    lines.flatMap((line) => (line.itemId ? [line.itemId] : [])),
+  );
   const { isSubmitting: busy } = form.formState;
   const { reset } = form;
 
@@ -100,19 +100,10 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
 
   const itemById = new Map(items.map((item) => [item._id, item]));
   const productionLine = type === "EXPORT_PRODUCT" ? saleProductionLineFromVoucherNo(documentNumber) : null;
-  const selectedItemIds = new Set(lines.flatMap((line) => (line.itemId ? [line.itemId] : [])));
   const types = (Object.keys(VOUCHER_RULES) as VoucherType[]).filter(
     (voucherType) =>
       VOUCHER_RULES[voucherType].direction === direction &&
       (voucherType !== "EXPORT_PROCESSING" || loaded?.type === voucherType),
-  );
-  const pickerItems = items.filter(
-    (item) =>
-      item.isStocked &&
-      voucherAllowsItem(item, type) &&
-      (!productionLine ||
-        selectedItemIds.has(item._id) ||
-        itemMatchesProductionLine(item.productionLine, productionLine)),
   );
   const status = loaded?.direction === direction ? loaded.status : "DRAFT";
   const editable = canWrite && status === "DRAFT" && (!currentId || loaded?.direction === direction);
@@ -150,32 +141,6 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
     if (patch.remarkText !== undefined) form.setValue(`lines.${index}.remarkText`, patch.remarkText, options);
     if (patch.remarkUnit !== undefined) form.setValue(`lines.${index}.remarkUnit`, patch.remarkUnit, options);
     if (patch.note !== undefined) form.setValue(`lines.${index}.note`, patch.note, options);
-  }
-
-  function addPasted(rows: PastedRow[]) {
-    let next = form.getValues("lines");
-    for (const { item, quantity } of rows) {
-      if (next.some((line) => line.itemId === item._id)) {
-        next = next.map((line) =>
-          line.itemId === item._id
-            ? { ...line, quantity: new Decimal(line.quantity || "0").plus(quantity).toString() }
-            : line,
-        );
-      } else {
-        next = [
-          ...next,
-          {
-            key: nextKey.current++,
-            itemId: item._id,
-            quantity,
-            remarkText: "",
-            remarkUnit: "",
-            note: "",
-          },
-        ];
-      }
-    }
-    replace(next);
   }
 
   function changeType(next: VoucherType) {
@@ -359,13 +324,18 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {editable ? (
-              <Button type="button" disabled={busy} onClick={() => void handleSave()}>
+              <Button type="button" disabled={busy || itemsLoading} onClick={() => void handleSave()}>
                 <Save data-icon="inline-start" />
                 {t("Save draft")}
               </Button>
             ) : null}
             {editable && canConfirm ? (
-              <Button type="button" variant="secondary" disabled={busy} onClick={() => setConfirmOpen(true)}>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy || itemsLoading}
+                onClick={() => setConfirmOpen(true)}
+              >
                 {t("Confirm")}
               </Button>
             ) : null}
@@ -377,8 +347,8 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
             form={form}
             fields={fields}
             lines={lines}
-            pickerItems={pickerItems}
             itemById={itemById}
+            productionLine={productionLine}
             types={types}
             editable={editable}
             itemsLoading={itemsLoading}
@@ -393,7 +363,6 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
                 note: "",
               })
             }
-            onOpenPaste={() => setPasteOpen(true)}
             onPatchLine={patchLine}
             onRemoveLine={remove}
             onTypeChange={changeType}
@@ -419,7 +388,6 @@ export function GoodsIssueEditor({ voucherId }: { voucherId: string | null }) {
         confirmLabel={t("Confirm")}
         onConfirm={handleConfirm}
       />
-      <PasteLinesDialog open={pasteOpen} onOpenChange={setPasteOpen} items={pickerItems} onApply={addPasted} />
     </>
   );
 }

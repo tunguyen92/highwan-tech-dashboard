@@ -101,6 +101,7 @@ Ký hiệu: _Quyền_ là quyền tối thiểu cần có (bảng ở mục 7).
 | FR-ITM-05 | Liệt kê, lọc theo phân loại, tìm theo mã/tên, tùy chọn gồm mã đã ngừng; tối đa 1000 dòng                                                                                                      | item:read  |
 | FR-ITM-06 | Tra ngược: liệt kê các định mức _đang áp dụng_ chứa một mã hàng                                                                                                                          | bom:read   |
 | FR-ITM-07 | Chỉ admin được xem, thêm hoặc sửa giá mã hàng; các API và Server Actions không trả giá cho vai trò khác và từ chối yêu cầu ghi giá | item:price:read |
+| FR-ITM-08 | Bộ chọn mã hàng dùng chung tìm theo mã/tên/thông số phía máy chủ, hiển thị số kết quả và phân trang; áp dụng bộ lọc và loại trừ mã đã chọn theo nghiệp vụ | item:read |
 
 ### 3.4 Định mức (BOM)
 

@@ -23,7 +23,7 @@ Ma trận quyền đầy đủ: SRS.md, mục 7.
 
 ## 3. Nguyên tắc sản phẩm
 
-1. _Ít gõ, ít sai._ Điền phiếu xuất theo định mức, dán từ Excel, chọn mã bằng ô tìm kiếm.
+1. _Ít gõ, ít sai._ Điền phiếu xuất theo định mức, chọn mã bằng ô tìm kiếm.
 2. _Ghi sổ có chủ đích._ Phiếu nháp thoải mái chỉnh; xác nhận mới ghi sổ và không sửa lại được.
 3. _Không bao giờ mất dấu vết._ Hủy = ghi đảo, không xóa.
 4. _Chặn sai từ gốc._ Không xuất âm kho; không tham chiếu vòng trong định mức; không đổi đơn vị của mã đã dùng.
@@ -127,7 +127,7 @@ Phiếu nhập/xuất tạo và sửa trong _ngăn kéo rộng_ (không sang tra
 ### 6.1 Nhập nguyên liệu
 
 1. Thủ kho vào _Phiếu nhập → Tạo phiếu_, loại “Nhập nguyên liệu”.
-2. Thêm dòng: chọn mã, nhập số lượng (hoặc _Dán từ Excel_).
+2. Thêm dòng: chọn mã, nhập số lượng.
 3. _Lưu nháp_ (tùy chọn) hoặc _Xác nhận_.
 4. Hệ thống cấp số PN-YYYY-00001, cộng tồn, ghi giao dịch kho.
 

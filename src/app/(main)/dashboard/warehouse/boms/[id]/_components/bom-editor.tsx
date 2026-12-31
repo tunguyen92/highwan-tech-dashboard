@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import Decimal from "decimal.js";
 import { ArrowLeft, CopyPlus, Rocket, Save, Trash2 } from "lucide-react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -15,9 +14,7 @@ import { z } from "zod";
 
 import { ConfirmDialog } from "@/app/(main)/dashboard/_components/wms/confirm-dialogs";
 import { PageCard } from "@/app/(main)/dashboard/_components/wms/page-card";
-import { type PastedRow, PasteLinesDialog } from "@/app/(main)/dashboard/_components/wms/paste-lines-dialog";
 import { BomStatusBadge } from "@/app/(main)/dashboard/_components/wms/status-badges";
-import { useItems } from "@/app/(main)/dashboard/_components/wms/use-items";
 import { useCan } from "@/app/(main)/dashboard/_components/wms/user-context";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -64,11 +61,9 @@ export function BomEditor({ bomId, initialBom }: { bomId: string; initialBom: Bo
   const canActivate = useCan("bom:activate");
   const [bom, setBom] = useState(initialBom);
   const editable = bom.status === "DRAFT" && canWrite;
-  const { items } = useItems({ enabled: editable });
 
   const nextKey = useRef(initialBom.components.length + 1);
   const lastResetAt = useRef(initialBom.updatedAt);
-  const [pasteOpen, setPasteOpen] = useState(false);
   const [confirm, setConfirm] = useState<"activate" | "delete" | "clone" | null>(null);
   const form = useForm<BomEditorFormValues>({
     resolver: zodResolver(bomEditorSchema),
@@ -90,7 +85,6 @@ export function BomEditor({ bomId, initialBom }: { bomId: string; initialBom: Bo
     append,
     fields,
     remove: removeLine,
-    replace,
   } = useFieldArray({
     control: form.control,
     name: "components",
@@ -139,35 +133,6 @@ export function BomEditor({ bomId, initialBom }: { bomId: string; initialBom: Bo
     if (patch.note !== undefined) form.setValue(`components.${index}.note`, patch.note, options);
   }
 
-  function addPasted(rows: PastedRow[]) {
-    let next = form.getValues("components");
-    for (const { item, quantity } of rows) {
-      if (next.some((line) => line.itemId === item._id)) {
-        next = next.map((line) =>
-          line.itemId === item._id
-            ? { ...line, quantity: new Decimal(line.quantity || "0").plus(quantity).toString() }
-            : line,
-        );
-      } else {
-        next = [
-          ...next,
-          {
-            key: nextKey.current++,
-            itemId: item._id,
-            itemCode: item.code,
-            itemName: item.name,
-            itemSpec: item.spec,
-            unit: item.unit,
-            quantity,
-            scrapPercent: String(DEFAULT_BOM_SCRAP_PERCENT),
-            note: "",
-          },
-        ];
-      }
-    }
-    replace(next);
-  }
-
   /** Validates and saves the draft. Returns true on success. */
   async function save(): Promise<boolean> {
     let saved = false;
@@ -198,7 +163,7 @@ export function BomEditor({ bomId, initialBom }: { bomId: string; initialBom: Bo
       );
       if (!result) return;
       toast.success(t("Draft saved."));
-      reload();
+      await reload();
       saved = true;
     })();
     return saved;
@@ -210,7 +175,7 @@ export function BomEditor({ bomId, initialBom }: { bomId: string; initialBom: Bo
     if (result) {
       toast.success(t("BOM activated. The previous version is now superseded."));
       setConfirm(null);
-      reload();
+      await reload();
     }
   }
 
@@ -295,7 +260,6 @@ export function BomEditor({ bomId, initialBom }: { bomId: string; initialBom: Bo
             <BomEditorComponents
               components={components}
               rowKeys={fields.map((field) => field.fieldKey)}
-              items={items}
               outputItemId={bom.outputItemId}
               outputItemCode={bom.outputItemCode}
               editable={editable}
@@ -312,7 +276,6 @@ export function BomEditor({ bomId, initialBom }: { bomId: string; initialBom: Bo
                   note: "",
                 })
               }
-              onOpenPaste={() => setPasteOpen(true)}
               onPatchLine={patchLine}
               onRemoveLine={removeLine}
             />
@@ -337,13 +300,6 @@ export function BomEditor({ bomId, initialBom }: { bomId: string; initialBom: Bo
           </TabsContent>
         </Tabs>
       </PageCard>
-
-      <PasteLinesDialog
-        open={pasteOpen}
-        onOpenChange={setPasteOpen}
-        items={items.filter((item) => item._id !== bom.outputItemId)}
-        onApply={addPasted}
-      />
 
       <ConfirmDialog
         open={confirm === "activate"}

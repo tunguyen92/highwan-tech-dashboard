@@ -9,7 +9,6 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { ItemPicker } from "@/app/(main)/dashboard/_components/wms/item-picker";
-import { useItems } from "@/app/(main)/dashboard/_components/wms/use-items";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,7 +32,6 @@ export function CreateBomDialog({ open, onOpenChange }: { open: boolean; onOpenC
   const t = useT();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { items, loading: itemsLoading } = useItems({ capability: "manufacture" });
   const form = useForm<CreateBomFormValues>({
     resolver: zodResolver(createBomFormSchema),
     mode: "onChange",
@@ -69,10 +67,9 @@ export function CreateBomDialog({ open, onOpenChange }: { open: boolean; onOpenC
               <Field data-invalid={fieldState.invalid}>
                 <FieldLabel>{t("Item to manufacture")}</FieldLabel>
                 <ItemPicker
-                  items={items}
                   value={field.value || null}
                   capability="manufacture"
-                  disabled={isSubmitting || itemsLoading}
+                  disabled={isSubmitting}
                   onChange={(item) => field.onChange(item._id)}
                 />
                 {fieldState.error?.message ? <FieldError>{t(fieldState.error.message)}</FieldError> : null}

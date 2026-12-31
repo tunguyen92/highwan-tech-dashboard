@@ -15,7 +15,7 @@ import { ConfirmDialog } from "@/app/(main)/dashboard/_components/wms/confirm-di
 import { ItemPicker } from "@/app/(main)/dashboard/_components/wms/item-picker";
 import { QtyInput } from "@/app/(main)/dashboard/_components/wms/qty-input";
 import { VoucherStatusBadge } from "@/app/(main)/dashboard/_components/wms/status-badges";
-import { useItems } from "@/app/(main)/dashboard/_components/wms/use-items";
+import { useSelectedItems } from "@/app/(main)/dashboard/_components/wms/use-selected-items";
 import { useCan } from "@/app/(main)/dashboard/_components/wms/user-context";
 import { CalendarDatePicker } from "@/components/calendar-date-picker";
 import { Button } from "@/components/ui/button";
@@ -71,7 +71,6 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
   const canWrite = useCan("voucher:write");
   const canConfirm = useCan("voucher:confirm");
   const canCancel = useCan("voucher:cancel");
-  const { items, loading: itemsLoading } = useItems();
   const [currentId, setCurrentId] = useState(voucherId);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [creatingFollowup, setCreatingFollowup] = useState(false);
@@ -89,8 +88,10 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
   const type = useWatch({ control: form.control, name: "type" });
   const date = useWatch({ control: form.control, name: "date" });
   const lines = useWatch({ control: form.control, name: "lines" }) ?? [];
+  const { items, loading: itemsLoading } = useSelectedItems(
+    lines.flatMap((line) => (line.itemId ? [line.itemId] : [])),
+  );
   const busy = form.formState.isSubmitting;
-  const availableItems = items.filter((item) => item.isStocked && voucherAllowsItem(item, type));
   const itemById = new Map(items.map((item) => [item._id, item]));
   const listUrl = "/dashboard/warehouse/vouchers/import";
 
@@ -436,8 +437,9 @@ export function GoodsReceiptEditor({ voucherId }: { voucherId: string | null }) 
                         <TableCell>
                           {editable ? (
                             <ItemPicker
-                              items={availableItems}
+                              key={type}
                               value={line.itemId}
+                              capability={VOUCHER_RULES[type].capability}
                               excludeIds={lines.flatMap((other, otherIndex) =>
                                 otherIndex !== index && other.itemId ? [other.itemId] : [],
                               )}

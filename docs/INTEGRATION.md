@@ -67,7 +67,7 @@ Mở http://localhost:3000, đăng nhập bằng ADMIN*USERNAME / ADMIN_PASSWORD
 ## 4. Nhập dữ liệu ban đầu: thứ tự nên làm
 
 1.  _Mã hàng_ (Danh mục → Mã hàng): nguyên liệu, bán thành phẩm, thành phẩm. Chọn đúng đơn vị và số chữ số lẻ ngay từ đầu (sau khi dùng sẽ bị khóa).
-2.  _Định mức_ (Danh mục → Định mức): tạo bản nháp, thêm thành phần (có thể dán từ Excel), xem _Cây khai triển_, rồi _Kích hoạt_. Kích hoạt các bán thành phẩm trước, thành phẩm sau.
+2.  _Định mức_ (Danh mục → Định mức): tạo bản nháp, thêm thành phần, xem _Cây khai triển_, rồi _Kích hoạt_. Kích hoạt các bán thành phẩm trước, thành phẩm sau.
 3.  _Phiếu nhập nguyên liệu_ để đưa tồn đầu kỳ vào hệ thống (hoặc dùng “Nhập khác” kèm ghi chú “Tồn đầu kỳ”).
 4.  _Lệnh sản xuất_ (Sản xuất → Lệnh sản xuất): tạo từ BOM đang áp dụng, bắt đầu lệnh, xuất vật tư thực tế. Khi đổi chuyền, tạm dừng lệnh cũ kèm lý do; WIP vẫn lưu theo mã lệnh.
     Dùng _Tạo lệnh sản xuất_ và _Thêm mã hàng_ để nhập nhiều mã hàng và số lượng trên cùng chuyền. Mỗi dòng là một lệnh riêng; nếu một dòng lỗi thì không lệnh nào được tạo.

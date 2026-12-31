@@ -106,8 +106,9 @@ export async function listItems(f: ItemListFilter) {
   return items.map(normalizeItem);
 }
 
-export async function listItemsPage(f: ItemListFilter & { page: number; pageSize: number }) {
+export async function listItemsPage(f: ItemListFilter & { page: number; pageSize: number; excludeIds?: string[] }) {
   const filter = buildItemFilter(f);
+  if (f.excludeIds?.length) filter._id = { $nin: f.excludeIds };
   const [rows, total] = await Promise.all([
     Item.find(filter)
       .sort({ code: 1, _id: 1 })

@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { ItemPicker } from "@/app/(main)/dashboard/_components/wms/item-picker";
-import { useItems } from "@/app/(main)/dashboard/_components/wms/use-items";
+import { useSelectedItems } from "@/app/(main)/dashboard/_components/wms/use-selected-items";
 import { CalendarDatePicker } from "@/components/calendar-date-picker";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,13 +42,14 @@ export function PriceVersionDialog({ itemId, onClose }: { itemId?: string; onClo
   const t = useT();
   const queryClient = useQueryClient();
   const priceInputRef = useRef<HTMLInputElement>(null);
-  const { items, loading: itemsLoading } = useItems({ categories: [...ITEM_PRICE_CATEGORIES] });
+  const { items, loading: itemsLoading } = useSelectedItems(itemId ? [itemId] : []);
+  const selectedItem = items[0];
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     mode: "onChange",
     defaultValues: {
       itemId: itemId ?? "",
-      price: items.find((item) => item._id === itemId)?.price ?? "",
+      price: selectedItem?.price ?? "",
       effectiveFrom: todayYmd(),
       note: "",
     },
@@ -57,9 +58,8 @@ export function PriceVersionDialog({ itemId, onClose }: { itemId?: string; onClo
 
   useEffect(() => {
     if (!itemId) return;
-    const item = items.find((candidate) => candidate._id === itemId);
-    if (item) form.setValue("price", item.price ?? "", { shouldValidate: true });
-  }, [form, itemId, items]);
+    if (selectedItem) form.setValue("price", selectedItem.price ?? "", { shouldValidate: true });
+  }, [form, itemId, selectedItem]);
 
   async function submit(values: FormValues) {
     const result = await unwrapAs<{ _id: string }>(
@@ -95,7 +95,7 @@ export function PriceVersionDialog({ itemId, onClose }: { itemId?: string; onClo
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel>{t("Item")}</FieldLabel>
                   <ItemPicker
-                    items={items}
+                    allowedCategories={[...ITEM_PRICE_CATEGORIES]}
                     value={field.value || null}
                     disabled={isSubmitting || itemsLoading || Boolean(itemId)}
                     onChange={(item) => {

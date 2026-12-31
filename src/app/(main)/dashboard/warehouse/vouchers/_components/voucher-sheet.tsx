@@ -6,15 +6,13 @@ import { useRouter } from "next/navigation";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import Decimal from "decimal.js";
 import { CircleCheck, Save, Trash2 } from "lucide-react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { type PastedRow, PasteLinesDialog } from "@/app/(main)/dashboard/_components/wms/paste-lines-dialog";
 import { VoucherStatusBadge } from "@/app/(main)/dashboard/_components/wms/status-badges";
-import { useItems } from "@/app/(main)/dashboard/_components/wms/use-items";
+import { useSelectedItems } from "@/app/(main)/dashboard/_components/wms/use-selected-items";
 import { useCan } from "@/app/(main)/dashboard/_components/wms/user-context";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -91,10 +89,8 @@ export function VoucherSheet({
   const canWrite = useCan("voucher:write");
   const canConfirm = useCan("voucher:confirm");
   const canCancel = useCan("voucher:cancel");
-  const { items } = useItems();
 
   const [currentId, setCurrentId] = useState(voucherId);
-  const [pasteOpen, setPasteOpen] = useState(false);
   const [dialog, setDialog] = useState<VoucherSheetDialog>(null);
   const form = useForm<VoucherSheetFormValues>({
     resolver: zodResolver(voucherSheetSchema),
@@ -114,6 +110,9 @@ export function VoucherSheet({
   const issueReason = useWatch({ control: form.control, name: "issueReason" });
   const note = useWatch({ control: form.control, name: "note" });
   const lines = useWatch({ control: form.control, name: "lines" });
+  const { items, loading: itemsLoading } = useSelectedItems(
+    (lines ?? []).flatMap((line) => (line.itemId ? [line.itemId] : [])),
+  );
   const busy = form.formState.isSubmitting;
 
   const {
@@ -149,15 +148,6 @@ export function VoucherSheet({
   const productionLine =
     direction === "OUT" && type === "EXPORT_PRODUCT" ? saleProductionLineFromVoucherNo(documentNumber) : null;
   const itemById = new Map(items.map((item) => [item._id, item]));
-  const selectedItemIds = new Set((lines ?? []).flatMap((line) => (line.itemId ? [line.itemId] : [])));
-  const pickerItems = items.filter(
-    (item) =>
-      item.isStocked &&
-      voucherAllowsItem(item, type) &&
-      (!productionLine ||
-        selectedItemIds.has(item._id) ||
-        itemMatchesProductionLine(item.productionLine, productionLine)),
-  );
   const typesOfDirection = (Object.keys(VOUCHER_RULES) as VoucherType[]).filter(
     (voucherType) =>
       VOUCHER_RULES[voucherType].direction === direction &&
@@ -200,31 +190,6 @@ export function VoucherSheet({
       replace(kept);
     }
     form.setValue("type", next, { shouldDirty: true });
-  }
-
-  function addPasted(rows: PastedRow[]) {
-    let next = form.getValues("lines");
-    for (const { item, quantity } of rows) {
-      if (next.some((line) => line.itemId === item._id)) {
-        next = next.map((line) =>
-          line.itemId === item._id
-            ? { ...line, quantity: new Decimal(line.quantity || "0").plus(quantity).toString() }
-            : line,
-        );
-      } else {
-        next = [
-          ...next,
-          {
-            itemId: item._id,
-            quantity,
-            remarkText: "",
-            remarkUnit: "",
-            note: "",
-          },
-        ];
-      }
-    }
-    replace(next);
   }
 
   /** Validates and saves the draft; returns the voucher id, or null when something is wrong */
@@ -361,7 +326,7 @@ export function VoucherSheet({
               issueReason={direction === "OUT" ? issueReason : undefined}
               note={note}
               voucherTypes={typesOfDirection}
-              disabled={!editable}
+              disabled={!editable || itemsLoading}
               onTypeChange={changeType}
               onDateChange={(value) => form.setValue("date", value, { shouldDirty: true })}
               onDocumentNumberChange={(value) => form.setValue("documentNumber", value, { shouldDirty: true })}
@@ -371,8 +336,9 @@ export function VoucherSheet({
             <VoucherSheetLines
               lines={lines ?? []}
               fieldIds={fields.map((field) => field.id)}
-              pickerItems={pickerItems}
               itemById={itemById}
+              type={type}
+              productionLine={productionLine}
               editable={editable}
               onAddLine={() =>
                 append({
@@ -383,7 +349,6 @@ export function VoucherSheet({
                   note: "",
                 })
               }
-              onOpenPaste={() => setPasteOpen(true)}
               onPatchLine={patchLine}
               onRemoveLine={remove}
             />
@@ -419,11 +384,11 @@ export function VoucherSheet({
               </Button>
               {editable ? (
                 <>
-                  <Button variant="secondary" disabled={busy} onClick={() => void handleSave()}>
+                  <Button variant="secondary" disabled={busy || itemsLoading} onClick={() => void handleSave()}>
                     <Save /> {t("Save draft")}
                   </Button>
                   {canConfirm ? (
-                    <Button disabled={busy} onClick={() => setDialog("confirm")}>
+                    <Button disabled={busy || itemsLoading} onClick={() => setDialog("confirm")}>
                       <CircleCheck /> {t("Confirm")}
                     </Button>
                   ) : null}
@@ -434,7 +399,6 @@ export function VoucherSheet({
         </SheetContent>
       </Sheet>
 
-      <PasteLinesDialog open={pasteOpen} onOpenChange={setPasteOpen} items={pickerItems} onApply={addPasted} />
       <VoucherSheetDialogs
         direction={direction}
         dialog={dialog}

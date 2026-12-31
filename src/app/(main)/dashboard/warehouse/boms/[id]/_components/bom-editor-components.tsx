@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardPaste, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 
 import { ItemPicker } from "@/app/(main)/dashboard/_components/wms/item-picker";
 import { tableClass } from "@/app/(main)/dashboard/_components/wms/page-card";
@@ -10,7 +10,6 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n/provider";
 import { formatQty } from "@/lib/wms/format";
-import type { ItemDTO } from "@/lib/wms/types";
 
 export type BomEditorComponent = {
   key: number;
@@ -27,12 +26,10 @@ export type BomEditorComponent = {
 type BomEditorComponentsProps = {
   components: BomEditorComponent[];
   rowKeys: string[];
-  items: ItemDTO[];
   outputItemId: string;
   outputItemCode: string;
   editable: boolean;
   onAddLine: () => void;
-  onOpenPaste: () => void;
   onPatchLine: (key: number, patch: Partial<BomEditorComponent>) => void;
   onRemoveLine: (index: number) => void;
 };
@@ -40,18 +37,14 @@ type BomEditorComponentsProps = {
 export function BomEditorComponents({
   components,
   rowKeys,
-  items,
   outputItemId,
   outputItemCode,
   editable,
   onAddLine,
-  onOpenPaste,
   onPatchLine,
   onRemoveLine,
 }: BomEditorComponentsProps) {
   const t = useT();
-  const itemById = new Map(items.map((item) => [item._id, item]));
-  const itemByCode = new Map(items.map((item) => [item.code, item]));
 
   return (
     <>
@@ -59,9 +52,6 @@ export function BomEditorComponents({
         <div className="flex flex-wrap gap-2 px-4">
           <Button variant="outline" size="sm" onClick={onAddLine}>
             <Plus /> {t("Add component")}
-          </Button>
-          <Button variant="outline" size="sm" onClick={onOpenPaste}>
-            <ClipboardPaste /> {t("Paste from Excel")}
           </Button>
         </div>
       ) : null}
@@ -86,11 +76,8 @@ export function BomEditorComponents({
             </TableRow>
           ) : null}
           {components.map((line, index) => {
-            const item = (line.itemId ? itemById.get(line.itemId) : undefined) ?? itemByCode.get(line.itemCode);
             let placeholder: string | undefined;
-            if (item) {
-              placeholder = `${item.code} · ${item.name}${item.spec ? ` · ${item.spec}` : ""}`;
-            } else if (line.itemCode) {
+            if (line.itemCode) {
               placeholder = `${line.itemCode}${line.itemName ? ` · ${line.itemName}` : ""}${
                 line.itemSpec ? ` · ${line.itemSpec}` : ""
               }`;
@@ -101,7 +88,6 @@ export function BomEditorComponents({
                 <TableCell>
                   {editable ? (
                     <ItemPicker
-                      items={items}
                       value={line.itemId}
                       placeholder={placeholder}
                       capability="consume"
@@ -119,18 +105,16 @@ export function BomEditorComponents({
                           itemId: picked._id,
                           itemCode: picked.code,
                           itemName: picked.name,
-                          itemSpec: picked.spec,
+                          itemSpec: picked.spec ?? "",
                           unit: picked.unit,
                         })
                       }
                     />
                   ) : (
                     <span>
-                      <span className="font-medium">{line.itemCode || item?.code}</span>
-                      <span className="text-muted-foreground"> • {line.itemName || item?.name}</span>
-                      {item?.spec || line.itemSpec ? (
-                        <span className="text-muted-foreground"> • {item?.spec || line.itemSpec}</span>
-                      ) : null}
+                      <span className="font-medium">{line.itemCode}</span>
+                      <span className="text-muted-foreground"> • {line.itemName}</span>
+                      {line.itemSpec ? <span className="text-muted-foreground"> • {line.itemSpec}</span> : null}
                     </span>
                   )}
                 </TableCell>
@@ -141,7 +125,7 @@ export function BomEditorComponents({
                     <span className="tabular-nums">{formatQty(line.quantity)}</span>
                   )}
                 </TableCell>
-                <TableCell>{line.unit || item?.unit}</TableCell>
+                <TableCell>{line.unit}</TableCell>
                 <TableCell className="text-right">
                   {editable ? (
                     <QtyInput

@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardPaste, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { type UseFormReturn, useWatch } from "react-hook-form";
 
 import { ItemPicker } from "@/app/(main)/dashboard/_components/wms/item-picker";
@@ -14,7 +14,9 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n/provider";
 import {
+  type SaleProductionLine,
   VOUCHER_ISSUE_REASON_LABEL,
+  VOUCHER_RULES,
   VOUCHER_TYPE_LABEL,
   type VoucherIssueReason,
   type VoucherType,
@@ -30,14 +32,13 @@ export function GoodsIssueDetails({
   form,
   fields,
   lines,
-  pickerItems,
   itemById,
+  productionLine,
   types,
   editable,
   itemsLoading,
   total,
   onAddLine,
-  onOpenPaste,
   onPatchLine,
   onRemoveLine,
   onTypeChange,
@@ -45,14 +46,13 @@ export function GoodsIssueDetails({
   form: UseFormReturn<VoucherDocumentFormValues>;
   fields: { id: string }[];
   lines: VoucherDocumentFormValues["lines"];
-  pickerItems: ItemDTO[];
   itemById: ReadonlyMap<string, ItemDTO>;
+  productionLine: SaleProductionLine | null;
   types: VoucherType[];
   editable: boolean;
   itemsLoading: boolean;
   total: string;
   onAddLine: () => void;
-  onOpenPaste: () => void;
   onPatchLine: (key: number, patch: Partial<VoucherDocumentLine>) => void;
   onRemoveLine: (index: number) => void;
   onTypeChange: (type: VoucherType) => void;
@@ -144,10 +144,6 @@ export function GoodsIssueDetails({
               <Plus data-icon="inline-start" />
               {t("Add line")}
             </Button>
-            <Button type="button" variant="outline" disabled={itemsLoading} onClick={onOpenPaste}>
-              <ClipboardPaste data-icon="inline-start" />
-              {t("Paste from Excel")}
-            </Button>
           </div>
         ) : null}
 
@@ -174,20 +170,19 @@ export function GoodsIssueDetails({
                     <TableCell>
                       {editable ? (
                         <ItemPicker
-                          items={pickerItems}
+                          key={`${type}:${productionLine ?? ""}`}
                           value={line.itemId}
-                          disabled={itemsLoading}
-                          excludeIds={lines
-                            .filter(
-                              (other): other is VoucherDocumentLine & { itemId: string } =>
-                                other.key !== line.key && Boolean(other.itemId),
-                            )
-                            .map((other) => other.itemId)}
+                          capability={VOUCHER_RULES[type].capability}
+                          productionLine={productionLine ?? undefined}
+                          excludeIds={lines.flatMap((other) =>
+                            other.key !== line.key && other.itemId ? [other.itemId] : [],
+                          )}
                           onChange={(picked) => onPatchLine(line.key, { itemId: picked._id })}
                         />
-                      ) : (
+                      ) : null}
+                      {!editable ? (
                         <span>{item ? `${item.code} · ${item.name}${item.spec ? ` · ${item.spec}` : ""}` : ""}</span>
-                      )}
+                      ) : null}
                     </TableCell>
                     <TableCell>{item?.unit}</TableCell>
                     <TableCell className="text-right">

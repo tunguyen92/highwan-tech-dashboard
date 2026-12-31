@@ -113,6 +113,7 @@ export const itemFilterSchema = z.object({
   inactiveOnly: z.boolean().default(false),
 });
 export const itemPageFilterSchema = itemFilterSchema.extend({
+  excludeIds: z.array(objectId).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });

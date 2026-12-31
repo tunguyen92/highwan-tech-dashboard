@@ -12,7 +12,7 @@ import { z } from "zod";
 import { ConfirmDialog } from "@/app/(main)/dashboard/_components/wms/confirm-dialogs";
 import { ItemPicker } from "@/app/(main)/dashboard/_components/wms/item-picker";
 import { QtyInput } from "@/app/(main)/dashboard/_components/wms/qty-input";
-import { useItems } from "@/app/(main)/dashboard/_components/wms/use-items";
+import { useSelectedItems } from "@/app/(main)/dashboard/_components/wms/use-selected-items";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -67,7 +67,6 @@ export function CreateProductionOrdersDialog({
 }) {
   const t = useT();
   const queryClient = useQueryClient();
-  const [productPickerOpen, setProductPickerOpen] = useState(false);
   const [stockWarning, setStockWarning] = useState<{
     values: Values;
     shortages: StockShortage[];
@@ -89,15 +88,7 @@ export function CreateProductionOrdersDialog({
     control: form.control,
     name: "productionLine",
   });
-  const {
-    items: products,
-    loading: productsLoading,
-    failed: productsFailed,
-  } = useItems({
-    capability: "manufacture",
-    productionLine,
-    enabled: productPickerOpen,
-  });
+  const { items: products } = useSelectedItems(orders.flatMap((order) => (order.productId ? [order.productId] : [])));
   const { errors, isSubmitting } = form.formState;
 
   function validate(values: Values) {
@@ -213,12 +204,11 @@ export function CreateProductionOrdersDialog({
                         id={`batch-product-${row.id}`}
                         aria-invalid={!!rowErrors?.productId}
                         aria-describedby={rowErrors?.productId ? `batch-product-error-${row.id}` : undefined}
-                        items={products}
                         value={orders[index]?.productId || null}
                         disabled={isSubmitting}
-                        loading={productsLoading}
-                        loadError={productsFailed}
-                        onOpenChange={setProductPickerOpen}
+                        capability="manufacture"
+                        productionLine={productionLine}
+                        key={productionLine}
                         onChange={(item) => {
                           form.setValue(`orders.${index}.productId`, item._id, {
                             shouldDirty: true,

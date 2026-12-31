@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardPaste, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 
 import { ItemPicker } from "@/app/(main)/dashboard/_components/wms/item-picker";
 import { tableClass } from "@/app/(main)/dashboard/_components/wms/page-card";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n/provider";
-import type { VoucherRemarkUnit } from "@/lib/wms/constants";
+import { type SaleProductionLine, VOUCHER_RULES, type VoucherRemarkUnit, type VoucherType } from "@/lib/wms/constants";
 import { formatQty } from "@/lib/wms/format";
 import type { ItemDTO } from "@/lib/wms/types";
 
@@ -27,21 +27,21 @@ export type VoucherSheetLine = {
 export function VoucherSheetLines({
   lines,
   fieldIds,
-  pickerItems,
   itemById,
+  type,
+  productionLine,
   editable,
   onAddLine,
-  onOpenPaste,
   onPatchLine,
   onRemoveLine,
 }: {
   lines: VoucherSheetLine[];
   fieldIds: string[];
-  pickerItems: ItemDTO[];
   itemById: Map<string, ItemDTO>;
+  type: VoucherType;
+  productionLine: SaleProductionLine | null;
   editable: boolean;
   onAddLine: () => void;
-  onOpenPaste: () => void;
   onPatchLine: (index: number, patch: Partial<VoucherSheetLine>) => void;
   onRemoveLine: (index: number) => void;
 }) {
@@ -53,9 +53,6 @@ export function VoucherSheetLines({
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={onAddLine}>
             <Plus /> {t("Add line")}
-          </Button>
-          <Button variant="outline" size="sm" onClick={onOpenPaste}>
-            <ClipboardPaste /> {t("Paste from Excel")}
           </Button>
         </div>
       ) : null}
@@ -89,21 +86,23 @@ export function VoucherSheetLines({
                   <TableCell>
                     {editable ? (
                       <ItemPicker
-                        items={pickerItems}
+                        key={`${type}:${productionLine ?? ""}`}
                         value={line.itemId}
-                        excludeIds={lines
-                          .filter((_, otherIndex) => otherIndex !== index)
-                          .filter((other) => other.itemId)
-                          .map((other) => other.itemId as string)}
+                        capability={VOUCHER_RULES[type].capability}
+                        productionLine={productionLine ?? undefined}
+                        excludeIds={lines.flatMap((other, otherIndex) =>
+                          otherIndex !== index && other.itemId ? [other.itemId] : [],
+                        )}
                         onChange={(picked) => onPatchLine(index, { itemId: picked._id })}
                       />
-                    ) : (
+                    ) : null}
+                    {!editable ? (
                       <span>
                         <span className="font-medium">{item?.code}</span>
                         <span className="text-muted-foreground"> · {item?.name}</span>
                         {item?.spec ? <span className="text-muted-foreground"> · {item.spec}</span> : null}
                       </span>
-                    )}
+                    ) : null}
                   </TableCell>
                   <TableCell>{item?.unit}</TableCell>
                   <TableCell className="text-right">
