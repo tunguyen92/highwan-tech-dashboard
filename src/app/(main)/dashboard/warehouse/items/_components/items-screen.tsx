@@ -31,7 +31,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n/provider";
 import { invalidateWmsAfter, unwrap, unwrapAs } from "@/lib/wms/action-client";
 import type { ItemCategory } from "@/lib/wms/constants";
-import { formatPrice, formatQty } from "@/lib/wms/format";
+import { formatQty } from "@/lib/wms/format";
 import type { ItemDTO } from "@/lib/wms/types";
 import { deleteItemAction, listItemsPageAction, setItemActiveAction } from "@/server/actions/items";
 
@@ -46,8 +46,7 @@ export function ItemsScreen() {
   const queryClient = useQueryClient();
   const canWrite = useCan("item:write");
   const canDelete = useCan("item:delete");
-  const canReadPrice = useCan("item:price:read");
-  const columnCount = canReadPrice ? 10 : 9;
+  const columnCount = 9;
   const [q, setQ] = useState("");
   const [category, setCategory] = useState<CategoryFilter>("ALL");
   const [inactiveOnly, setInactiveOnly] = useState(false);
@@ -147,7 +146,6 @@ export function ItemsScreen() {
               <TableHead>{t("Production line")}</TableHead>
               <TableHead>{t("Category")}</TableHead>
               <TableHead>{t("UoM")}</TableHead>
-              {canReadPrice ? <TableHead className="text-right">{t("Price (VND)")}</TableHead> : null}
               <TableHead className="text-right">{t("Minimum stock")}</TableHead>
               <TableHead>{t("Notes")}</TableHead>
               <TableHead className="w-10" />
@@ -172,11 +170,6 @@ export function ItemsScreen() {
                     <ItemCategoryBadge category={item.category} />
                   </TableCell>
                   <TableCell>{item.unit}</TableCell>
-                  {canReadPrice ? (
-                    <TableCell className="text-right tabular-nums">
-                      {item.price ? formatPrice(item.price) : "-"}
-                    </TableCell>
-                  ) : null}
                   <TableCell className="text-right tabular-nums">
                     {item.isStocked ? formatQty(item.minStock) : "-"}
                   </TableCell>

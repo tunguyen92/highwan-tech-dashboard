@@ -1,4 +1,5 @@
 import type { Types } from "mongoose";
+import type { z } from "zod";
 
 import {
   DEFAULT_ITEM_CAPABILITIES,
@@ -18,6 +19,7 @@ import { StockTransaction } from "@/server/models/stock-transaction";
 import { Voucher } from "@/server/models/voucher";
 
 import { D, decimalsOf } from "./decimal";
+import type { itemCreateSchema } from "./schemas";
 
 // Changing any of these after the item has been used would corrupt history or snapshots
 const LOCKED_WHEN_REFERENCED = ["code", "category", "unit"] as const;
@@ -102,7 +104,7 @@ export function itemCapabilityQuery(capability: ItemCapability) {
 
 export async function listItems(f: ItemListFilter) {
   const filter = buildItemFilter(f);
-  const items = await Item.find(filter).sort({ code: 1 }).limit(1000).lean();
+  const items = await Item.find(filter).select("-price").sort({ code: 1 }).limit(1000).lean();
   return items.map(normalizeItem);
 }
 
@@ -111,6 +113,7 @@ export async function listItemsPage(f: ItemListFilter & { page: number; pageSize
   if (f.excludeIds?.length) filter._id = { $nin: f.excludeIds };
   const [rows, total] = await Promise.all([
     Item.find(filter)
+      .select("-price")
       .sort({ code: 1, _id: 1 })
       .skip((f.page - 1) * f.pageSize)
       .limit(f.pageSize)
@@ -125,7 +128,7 @@ export async function listItemsPage(f: ItemListFilter & { page: number; pageSize
   };
 }
 
-export async function createItem(input: any) {
+export async function createItem(input: Omit<z.infer<typeof itemCreateSchema>, "price">) {
   if (input.category === "MATERIAL" && input.capabilities?.sell) throw new Error("MATERIAL_NOT_SELLABLE");
   const minStock = D(input.minStock ?? "0");
   if (decimalsOf(minStock) > maxQuantityDecimalPlacesForUnit(input.unit)) {
@@ -135,7 +138,6 @@ export async function createItem(input: any) {
     ...input,
     capabilities: itemCapabilities(input),
     minStock,
-    price: input.price === undefined ? undefined : D(input.price),
   });
 }
 
@@ -157,7 +159,6 @@ export async function updateItem(itemId: string, patch: Record<string, any>) {
   if (changesLocked && (await isItemReferenced(item._id))) throw new Error("ITEM_FIELD_LOCKED");
 
   if (patch.minStock !== undefined) patch.minStock = D(patch.minStock);
-  if (patch.price !== undefined) patch.price = D(patch.price);
   if (patch.category !== undefined && patch.capabilities === undefined) {
     patch.capabilities = itemCapabilities({ category: patch.category as ItemCategory });
   }

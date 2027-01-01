@@ -85,7 +85,7 @@ export async function getSaleAmounts(from: Date, to: Date) {
     _id: { $in: itemIds },
     ...itemCapabilityQuery("sell"),
   })
-    .select("code name spec price createdAt")
+    .select("code name spec")
     .lean();
   const itemById = new Map(items.map((item) => [String(item._id), item]));
   const priceVersions = await getItemPricesForReport(items, to);
@@ -117,7 +117,7 @@ export async function getSaleAmounts(from: Date, to: Date) {
         if (version.effectiveFrom > voucher.voucherDate) break;
         historicalPrice = version.price;
       }
-      const price = historicalPrice ?? (item.price == null ? null : new ReportDecimal(item.price.toString()).toFixed());
+      const price = historicalPrice ?? null;
       const rowKey = `${itemId}:${price ?? "NO_PRICE"}`;
       const rows = rowMaps[productionLine];
       let row = rows.get(rowKey);

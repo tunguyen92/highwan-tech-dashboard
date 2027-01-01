@@ -77,6 +77,22 @@ Mở http://localhost:3000, đăng nhập bằng ADMIN*USERNAME / ADMIN_PASSWORD
 
 ## 5. Các lệnh
 
+### Chuyển giá mã hàng cũ
+
+Giá mã hàng được lưu trong `itempriceversions`; giá hiện tại là phiên bản mới nhất đã có hiệu lực.
+Trước khi nâng cấp cơ sở dữ liệu cũ, sao lưu MongoDB và dừng mọi ứng dụng hoặc tiến trình ghi cho đến
+khi migration hoàn tất và phiên bản ứng dụng mới được triển khai. Kiểm tra đúng `MONGODB_URI`, sau đó chạy:
+
+```bash
+npx tsx --env-file=.env.local scripts/migrate-item-prices.ts
+npx tsx --env-file=.env.local scripts/migrate-item-prices.ts --apply
+```
+
+Lệnh đầu chỉ xem trước. Với MongoDB từ xa, thêm `--confirm-remote-db` vào lệnh `--apply` sau khi xác nhận
+đúng cơ sở dữ liệu. Migration giữ nguyên lịch sử đã có, tạo phiên bản ban đầu theo ngày tạo cho mã chưa
+có lịch sử, xác minh rồi xóa `items.price`. Báo cáo trước ngày phiên bản đầu tiên sẽ không có giá.
+Nếu migration bị gián đoạn, kiểm tra lỗi rồi chạy lại khi các tiến trình ghi vẫn đang dừng.
+
 | Lệnh                      | Việc làm                                                                                                                       |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | npm run wms:setup         | Tạo chỉ mục (kể cả chỉ mục duy nhất một phần) và quản trị viên đầu tiên. Chạy lại sau khi cập nhật gói nếu có thay đổi chỉ mục |

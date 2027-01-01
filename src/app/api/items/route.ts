@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { can } from "@/lib/wms/permissions";
 import { getCurrentUser } from "@/server/lib/auth";
+import { withCurrentItemPrices } from "@/server/lib/item-price-service";
 import { listItemsPage } from "@/server/lib/item-service";
 import { itemPageFilterSchema } from "@/server/lib/schemas";
 
@@ -33,7 +34,11 @@ export async function GET(request: NextRequest) {
   const result = await listItemsPage(parsed.data);
 
   const canReadPrice = user !== null && can(user.role, "item:price:read");
-  const rows = result.rows.map((item) => {
+  const pricedRows = canReadPrice ? await withCurrentItemPrices(result.rows) : result.rows;
+  const rows = pricedRows.map((item) => {
+    if (!("price" in item)) {
+      return { ...item, _id: String(item._id), minStock: item.minStock.toString() };
+    }
     const { price, ...itemData } = item;
     return {
       ...itemData,

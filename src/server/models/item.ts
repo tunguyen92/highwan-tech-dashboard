@@ -11,7 +11,6 @@ export interface IItem {
   name: string;
   spec?: string;
   productionLine?: string;
-  price?: Types.Decimal128;
   category: ItemCategory;
   capabilities?: ItemCapabilities;
   unit: string; // The Only base unit, used by BOM, vouchers and inventory
@@ -41,7 +40,6 @@ const ItemSchema = new Schema<IItem>(
     name: { type: String, required: true, trim: true },
     spec: { type: String, trim: true, maxlength: 100 },
     productionLine: { type: String, trim: true, maxlength: 100 },
-    price: { type: Schema.Types.Decimal128 },
     category: { type: String, enum: Object.values(ITEM_CATEGORY), required: true },
     capabilities: { type: ItemCapabilitiesSchema },
     unit: { type: String, required: true, trim: true },
